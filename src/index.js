@@ -1,0 +1,152 @@
+// sourubi-lite: 漢字を含む日本語の文に総ルビを付ける。依存なし。ブラウザ、Node.js、Cloudflare Workers で動く。
+import { counterAt } from './counters.js';
+const MAGIC = 0x32425253, SCALE = 700, INF = 1e9;
+const isKanji = (c) => (c >= 0x3400 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff) || c === 0x3005 || c === 0x3006 || c === 0x30f6 || c === 0x30f5;
+const toHira = (s) => s.replace(/[ァ-ヴ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const isDigit = (c) => (c >= 48 && c <= 57) || (c >= 0xff10 && c <= 0xff19);
+const ctype = (c) => c === 0 ? 0 : isKanji(c) ? 1 : c >= 0x3041 && c <= 0x3096 ? 2 : c >= 0x30a1 && c <= 0x30fc ? 3 : isDigit(c) ? 4 : (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ? 5 : 6;
+// 未知の文字の分類: 0 その他 1 空白 2 漢字 3 記号 4 数字 5 英字 6 ひらがな 7 カタカナ 8 漢数字
+const KNUM = new Set([...'〇一二三四五六七八九十百千万億兆'].map((c) => c.charCodeAt(0)));
+
+/** @param {string|URL|ArrayBuffer|Uint8Array|Response} src モデルの場所か中身 */
+export async function load(src) {
+  if (typeof src === 'string' || src instanceof URL) { src = await fetch(src); if (!src.ok) throw new Error(`モデルを取得できません: ${src.status}`); }
+  if (typeof Response !== 'undefined' && src instanceof Response) src = await src.arrayBuffer();
+  const g = decode(src instanceof Uint8Array ? src : new Uint8Array(src));
+  // 画面を長く止めないよう、少しずつ読み込む
+  let t = performance.now();
+  for (;;) { const r = g.next(); if (r.done) return new Sourubi(r.value); if (performance.now() - t > 8) { await new Promise((ok) => setTimeout(ok, 0)); t = performance.now(); } }
+}
+/** 待たずに読み込む。Node.js や Worker 向け。 */
+export function loadSync(bytes) { const g = decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); for (;;) { const r = g.next(); if (r.done) return new Sourubi(r.value); } }
+
+function* decode(u8) {
+  let p = 0; const u32 = () => (u8[p++] | (u8[p++] << 8) | (u8[p++] << 16) | (u8[p++] << 24)) >>> 0;
+  if (u32() !== MAGIC) throw new Error('sourubi-lite のモデルではありません');
+  const n = u32(), K = u32(), bos = u32(), nChars = u32(), nYomi = u32(), H = u32(), S = [];
+  for (let c = u32(); c--; ) { const l = u32(); S.push(u8.subarray(p, p + l)); p += l; }
+  const [lcp, len, hi, lo, type, typeHi, cost, yomi, lit, ktab, chars, typeTab, conHi, conLo, unk, kanjiB, flag, ctxGap, ctxVal] = S;
+  const u16 = (b) => { const a = new Uint16Array(b.length >> 1); for (let i = 0; i < a.length; i++) a[i] = b[2 * i] | (b[2 * i + 1] << 8); return a; };
+  const str = (a) => { let s = ''; for (let i = 0; i < a.length; i += 4096) s += String.fromCharCode.apply(null, a.subarray(i, i + 4096)); return s; };
+  const kana = (b) => { const a = new Uint16Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b[i] < 64 ? b[i] : b[i] + 0x3000; return str(a); };
+  const C = u16(chars), kanji = u16(kanjiB), kIdx = new Uint16Array(65536); for (let i = 0; i < kanji.length; i++) kIdx[kanji[i]] = i + 1;
+  const readings = kana(ktab).split(';').map((s) => s.split(',')); yield;
+  const off = new Uint32Array(n + 1), text = new Uint16Array(nChars), ty = new Uint16Array(n), co = new Int16Array(n), yo = new Uint32Array(n), fl = new Uint8Array(n);
+  let q = 0, h = 0, y = 0, o = 0, l = 0, start = 0, r = 0, run = flag.length ? flag[r++] | (flag[r++] << 8) : -1;
+  for (let i = 0; i < n; i++) {
+    const a = lcp[i], b = len[i]; off[i] = o; for (let j = 0; j < a; j++) text[o++] = text[start + j]; for (let j = 0; j < b; j++, q++) text[o++] = C[(hi[q] << 8) | lo[q]]; start = off[i];
+    let t = type[i]; if (t === 255) { t += typeHi[h] | (typeHi[h + 1] << 8); h += 2; } ty[i] = t; co[i] = cost[i] * 100 - 4000;
+    let ks = 0; for (let j = start; j < o; j++) if (kIdx[text[j]]) ks++;
+    if (ks) { if (yomi[y] === 255) { yo[i] = 0x80000000 | l; y++; while (lit[l++] !== 10); } else { yo[i] = y; y += ks; } }
+    if (run-- === 0) { fl[i] = 1; run = r < flag.length ? flag[r++] | (flag[r++] << 8) : -1; }
+    if ((i & 16383) === 16383) yield;
+  }
+  off[n] = o; yield;
+  const first = new Uint32Array(65537); { let i = 0; while (i < n && off[i + 1] === off[i]) i++; first[65536] = i; let c = 0; for (; i < n; i++) { const x = text[off[i]]; while (c <= x) first[c++] = i; } while (c < 65536) first[c++] = n; }
+  const con = new Int16Array(K * K); for (let i = 0; i < con.length; i++) con[i] = conHi[i] << 8 | conLo[i];
+  const ctx = new Int8Array(H); for (let i = 0, at = 0, g = 0; i < ctxVal.length; i++) { let d = 0, x; do { x = ctxGap[g++]; d += x; } while (x === 255); at += d; ctx[at] = ctxVal[i] - 128; }
+  yield;
+  // 活用の型: 語尾ごとに番号を振り、型ごとに「語尾の番号 → 形」を引けるようにする
+  const sufId = new Map([['', 0]]), forms = str(u16(typeTab)).split('\n').map((t) => { const m = new Map(); for (const f of t.split(';')) { const [a, b, c, d] = f.split(','); if (!sufId.has(a)) sufId.set(a, sufId.size); const k = sufId.get(a); if (!m.has(k)) m.set(k, []); m.get(k).push({ a, b, cls: +c, off: +d * 100 }); } return m; });
+  const simple = new Int16Array(forms.length).fill(-1), simpleOff = new Int16Array(forms.length); forms.forEach((m, i) => { const f = m.get(0); if (m.size === 1 && f?.length === 1 && !f[0].b) { simple[i] = f[0].cls; simpleOff[i] = f[0].off; } });
+  const sufLens = [...new Set([...sufId.keys()].map((s) => s.length))].filter(Boolean).sort((a, b) => a - b);
+  return { n, K, bos, H, off, text, ty, co, yo, fl, first, con, ctx, forms, simple, simpleOff, sufId, sufLens, readings, kIdx, yomi: yomi.slice(), lit: lit.slice(), unk: JSON.parse(str(u16(unk))) };
+}
+
+const hash = (r, k, a, b, mask) => { let h = Math.imul(r + 1, 0x9e3779b1) ^ Math.imul(k + 1, 0x85ebca6b) ^ Math.imul(a + 7, 0xc2b2ae35) ^ Math.imul(b + 13, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 13; return h & mask; };
+
+export class Sourubi {
+  constructor(m) { this.m = m; this.cap = 0; this.grow(4096); this.cls = new Map(); this.split = new Map(); }
+  grow(n) { const f = (T, o) => { const a = new T(n); if (o) a.set(o); return a; }; this.nE = f(Int32Array, this.nE); this.nC = f(Uint16Array, this.nC); this.nW = f(Float64Array, this.nW); this.nR = f(Int32Array, this.nR); this.nT = f(Float64Array, this.nT); this.nP = f(Int32Array, this.nP); this.nN = f(Int32Array, this.nN); this.nF = this.nF ?? []; this.cap = n; }
+  charClass(c) { return isDigit(c) ? 4 : KNUM.has(c) ? 8 : isKanji(c) && c !== 0x30f5 && c !== 0x30f6 ? 2 : c >= 0x3041 && c <= 0x309f ? 6 : (c >= 0x30a1 && c <= 0x30ff) || (c >= 0xff66 && c <= 0xff9d) ? 7 : (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 0xff21 && c <= 0xff3a) || (c >= 0xff41 && c <= 0xff5a) || (c >= 0xc0 && c <= 0x24f) ? 5 : c === 32 || c === 9 || c === 10 || c === 13 ? 1 : c < 0x80 ? 3 : 0; }
+  /** 1つの区間を解析する。nodes は開始位置ごとに連続して並ぶ。 */
+  lattice(s) {
+    const m = this.m, n = s.length, { off, text, ty, co, fl, first, forms, simple, simpleOff, sufId, sufLens, ctx } = m, mask = m.H - 1;
+    const c = new Uint16Array(n + 2); for (let i = 0; i < n; i++) c[i] = s.charCodeAt(i);
+    const begin = new Int32Array(n + 1), sufAt = new Array(n + 1); let N = 0;
+    const put = (e, cls, w, r, f) => { if (N === this.cap) this.grow(this.cap * 2); this.nE[N] = e; this.nC[N] = cls; this.nW[N] = w; this.nR[N] = r; this.nF[N] = f; N++; };
+    const sufs = (p) => { let a = sufAt[p]; if (!a) { a = sufAt[p] = []; for (const L of sufLens) { if (p + L > n) break; const k = sufId.get(s.substr(p, L)); if (k !== undefined) a.push(k); } } return a; };
+    for (let i = 0; i < n; i++) {
+      begin[i] = N; const p1 = i ? c[i - 1] : 0, p2 = i > 1 ? c[i - 2] : 0;
+      const at = (r, d) => { // 語幹が一致した語
+        const t = ty[r]; let e = i + d;
+        const w = (e, base) => { if (fl[r]) { const q1 = c[e], q2 = e < n ? c[e + 1] : 0; base += 8 * (ctx[hash(r, 1, p1, 0, mask)] + ctx[hash(r, 2, q1, 0, mask)] + ctx[hash(r, 3, p1, p2, mask)] + ctx[hash(r, 4, q1, q2, mask)] + ctx[hash(r, 5, ctype(p1), ctype(q1), mask)] + ctx[hash(r, 6, p1, q1, mask)]); } return base; };
+        if (simple[t] >= 0) { if (d) put(e, simple[t], w(e, co[r] + simpleOff[t]), r, null); return; }
+        const F = forms[t]; const f0 = F.get(0); if (f0 && d) for (const f of f0) put(e, f.cls, w(e, co[r] + f.off), r, f);
+        for (const k of sufs(e)) { const fs = F.get(k); if (fs) for (const f of fs) put(e + f.a.length, f.cls, w(e + f.a.length, co[r] + f.off), r, f); }
+      };
+      for (let r = 0; r < first[65536]; r++) at(r, 0);
+      let a = first[c[i]], b = c[i] < 65535 ? first[c[i] + 1] : m.n, d = 1;
+      while (a < b) {
+        while (a < b && off[a + 1] - off[a] === d) at(a++, d);
+        if (i + d >= n || a >= b) break; const x = c[i + d];
+        let l = a, h = b; while (l < h) { const k = (l + h) >> 1; if (text[off[k] + d] < x) l = k + 1; else h = k; } const A = l;
+        h = b; while (l < h) { const k = (l + h) >> 1; if (text[off[k] + d] <= x) l = k + 1; else h = k; } a = A; b = l; d++;
+      }
+      if (i && isDigit(p1) && N < 1e9) { const k = counterAt(s, i); if (k) put(i + k[0].length, m.unk.counter, -4000 - 1500 * k[0].length, -2, k); }
+      const cl = this.charClass(c[i]), u = m.unk[cl]; if (N > begin[i] && !u.invoke) continue;
+      let g = i + 1; while (g < n && this.charClass(c[g]) === cl) g++;
+      if (u.group) for (const x of u.w) put(g, x[0], x[1], -1, null);
+      for (let l = 1; l <= u.len && i + l <= g; l++) if (!(u.group && i + l === g)) for (const x of u.w) put(i + l, x[0], x[1], -1, null);
+      if (!u.group && !u.len) for (const x of u.w) put(i + 1, x[0], x[1], -1, null);
+    }
+    begin[n] = N; return { begin, N, n };
+  }
+  best(s) {
+    const { begin, N, n } = this.lattice(s), { con, K, bos } = this.m, { nE, nC, nW, nT, nP, nN } = this, head = new Int32Array(n + 1).fill(-1);
+    for (let i = 0; i < n; i++) { if (i && head[i] < 0) continue;
+      for (let v = begin[i]; v < begin[i + 1]; v++) { let b = INF, p = -1; const cv = nC[v]; if (!i) b = con[bos * K + cv]; else for (let u = head[i]; u >= 0; u = nN[u]) { const x = nT[u] + con[nC[u] * K + cv]; if (x < b) { b = x; p = u; } } nT[v] = b + nW[v]; nP[v] = p; nN[v] = head[nE[v]]; head[nE[v]] = v; } }
+    let b = INF, l = -1; for (let u = head[n]; u >= 0; u = nN[u]) { const x = nT[u] + con[nC[u] * K + bos]; if (x < b) { b = x; l = u; } }
+    const out = []; for (; l >= 0; l = nP[l]) out.push(l); out.reverse(); return { path: out, begin, N, n };
+  }
+  /** 語の読み（ひらがな）。読めない語は null。 */
+  reading(v, s) {
+    const r = this.nR[v], m = this.m; if (r === -2) return this.nF[v][1]; if (r < 0) return null;
+    let y = ''; const p = m.yo[r];
+    if (p & 0x80000000) { for (let i = p & 0x7fffffff; m.lit[i] !== 10; i++) y += String.fromCharCode(m.lit[i] + 0x3000); }
+    else for (let j = m.off[r], q = p; j < m.off[r + 1]; j++) { const k = m.kIdx[m.text[j]]; y += k ? m.readings[k - 1][m.yomi[q++]] : toHira(String.fromCharCode(m.text[j])); }
+    return y + (this.nF[v]?.b ?? '');
+  }
+  /** 語を漢字とかなに分け、漢字の部分だけに読みを割り当てる。 */
+  parts(w, y) {
+    if (y !== null) { let c = this.split.get(w); if (!c) { const seg = w.match(/[\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]+|[^\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]+/g) ?? []; c = { seg, re: new RegExp('^' + seg.map((x) => isKanji(x.charCodeAt(0)) ? '(.+?)' : toHira(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + '$') }; if (this.split.size > 5000) this.split.clear(); this.split.set(w, c); }
+      const g = c.re.exec(y); if (g) { let k = 1; return c.seg.map((x) => isKanji(x.charCodeAt(0)) ? [x, g[k++]] : [x]); } return [[w, y]]; }
+    // 辞書にない語は、漢字1字ごとに最も多い読みを付ける
+    const o = []; for (let i = 0; i < w.length; i++) { const c = w.charCodeAt(i), k = isKanji(c) && this.m.kIdx[c], d = k && this.m.readings[k - 1][0]; o.push(d ? [w[i], d, true] : [w[i]]); } return o;
+  }
+  /**
+   * 文にルビを付ける。text をつなぐと必ず元の文になる。
+   * @param {string} s
+   * @param {{confidence?: boolean, minConfidence?: number}} [opt] minConfidence 未満の読みは付けない
+   * @returns {{text: string, ruby?: string, confidence?: number}[]}
+   */
+  ruby(s, opt = {}) {
+    const out = [], plain = (t) => { const l = out[out.length - 1]; if (l && l.ruby === undefined && l.confidence === undefined) l.text += t; else if (t) out.push({ text: t }); };
+    const want = opt.confidence || opt.minConfidence > 0;
+    // 長い文は、句点や改行で区切って解析する
+    for (const c of s.match(/[^。！？\n]{0,400}[。！？\n]*/g) ?? []) {
+      if (!c) continue; if (!/[\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]/.test(c)) { plain(c); continue; }
+      const L = this.best(c), post = want ? this.posterior(L, c) : null; let i = 0;
+      for (const v of L.path) {
+        const e = this.nE[v], w = c.slice(i, e), k = this.nR[v] === -2 ? this.nF[v] : null;
+        if (k && k[2]) { // 「1日」「2人」のように数字と分けられない読み
+          const d = k[2]; const l = out[out.length - 1]; l.text = l.text.slice(0, -d); if (!l.text) out.pop(); push(c.slice(i - d, e), k[1], v, i, false);
+        } else if (!/[\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]/.test(w)) plain(w);
+        else { let a = i; for (const [t, y, guess] of this.parts(w, this.reading(v, c))) { if (y === undefined) plain(t); else push(t, y, v, a, guess); a += t.length; } }
+        i = e;
+      }
+      function push(t, y, v, a, guess) { if (!want) { out.push({ text: t, ruby: y }); return; } const q = guess ? 0.1 : Math.min(1, post.get(a + ':' + y + ':' + t.length) ?? post.get(v) ?? 0); if (opt.minConfidence > q) { if (opt.confidence) out.push({ text: t, confidence: +q.toFixed(3) }); else plain(t); } else out.push(opt.confidence ? { text: t, ruby: y, confidence: +q.toFixed(3) } : { text: t, ruby: y }); }
+    }
+    return out;
+  }
+  /** 前向き・後ろ向き計算で、読みごとの確率を求める。 */
+  posterior({ begin, N, n }, s) {
+    const { con, K, bos } = this.m, { nE, nC, nW } = this, A = new Float64Array(N).fill(-Infinity), B = new Float64Array(N).fill(-Infinity), ends = Array.from({ length: n + 1 }, () => []);
+    const lse = (a) => { let m = -Infinity; for (const x of a) if (x > m) m = x; if (m === -Infinity) return m; let t = 0; for (const x of a) t += Math.exp(x - m); return m + Math.log(t); };
+    for (let i = 0; i < n; i++) for (let v = begin[i]; v < begin[i + 1]; v++) { A[v] = (i ? lse(ends[i].map((u) => A[u] - con[nC[u] * K + nC[v]] / SCALE)) : -con[bos * K + nC[v]] / SCALE) - nW[v] / SCALE; if (A[v] > -Infinity) ends[nE[v]].push(v); }
+    const Z = lse(ends[n].map((u) => A[u] - con[nC[u] * K + bos] / SCALE)), post = new Map();
+    for (let i = n; i > 0; i--) for (const u of ends[i]) { if (i === n) B[u] = -con[nC[u] * K + bos] / SCALE; else { const a = []; for (let v = begin[i]; v < begin[i + 1]; v++) if (B[v] > -Infinity) a.push(B[v] - nW[v] / SCALE - con[nC[u] * K + nC[v]] / SCALE); B[u] = lse(a); } }
+    for (let i = 0; i < n; i++) for (let v = begin[i]; v < begin[i + 1]; v++) { const p = Math.exp(A[v] + B[v] - Z); if (!(p > 1e-4)) continue; post.set(v, p); if (this.nR[v] === -1) continue; const y = this.reading(v, s); let a = i; for (const [t, r] of this.parts(s.slice(i, nE[v]), y)) { if (r !== undefined) { const k = a + ':' + r + ':' + t.length; post.set(k, (post.get(k) ?? 0) + p); } a += t.length; } }
+    return post;
+  }
+}
