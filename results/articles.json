@@ -1,0 +1,50 @@
+{
+ "Sudachi core": {
+  "all": [
+   1819,
+   1862
+  ],
+  "notAfterDigit": [
+   1653,
+   1661
+  ],
+  "acc": 97.69,
+  "accNotAfterDigit": 99.52
+ },
+ "UniDic-lite": {
+  "all": [
+   1830,
+   1862
+  ],
+  "notAfterDigit": [
+   1652,
+   1661
+  ],
+  "acc": 98.28,
+  "accNotAfterDigit": 99.46
+ },
+ "kuromoji.js": {
+  "all": [
+   1790,
+   1862
+  ],
+  "notAfterDigit": [
+   1637,
+   1661
+  ],
+  "acc": 96.13,
+  "accNotAfterDigit": 98.56
+ },
+ "sourubi-lite": {
+  "all": [
+   1855,
+   1862
+  ],
+  "notAfterDigit": [
+   1654,
+   1661
+  ],
+  "acc": 99.62,
+  "accNotAfterDigit": 99.58
+ }
+}

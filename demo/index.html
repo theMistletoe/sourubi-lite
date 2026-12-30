@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>sourubi-lite デモ</title>
+<style>
+:root{color-scheme:light dark}body{font:16px/1.7 system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:1.5rem}
+textarea{width:100%;box-sizing:border-box;font:inherit;padding:.75rem;min-height:7rem}
+#out{font-size:1.35rem;line-height:2.4;white-space:pre-wrap;overflow-wrap:anywhere;min-height:5rem}
+label{display:block;margin:1rem 0 .25rem}#st{opacity:.75;font-size:.875rem}
+</style>
+<h1>sourubi-lite</h1>
+<p>入力した文に、このブラウザの中だけでルビを付けます。文は外部に送信されません。</p>
+<label for="in">文</label>
+<textarea id="in">4月1日に、友達と二人で京都へ行った。夜は旅館で会議を行い、翌日の朝早くに帰った。</textarea>
+<label for="min">自信度がこれより低い読みを隠す: <output id="mv">0</output></label>
+<input id="min" type="range" min="0" max="0.95" step="0.05" value="0">
+<div id="out" aria-live="polite">読み込み中です。</div><p id="st"></p>
+<p>モデルは IPADIC と SudachiDict を加工して作っています。<a href="../NOTICE.md">著作権表示</a>と<a href="../licenses/">ライセンス</a></p>
+<script type="module">
+import { load } from '../src/index.js';
+const $ = (id) => document.getElementById(id);
+try {
+  const m = await load('../model/sourubi-lite.bin');
+  const show = () => {
+    const min = +$('min').value, t = performance.now(), r = m.ruby($('in').value, min ? { minConfidence: min } : {}), ms = performance.now() - t;
+    $('mv').textContent = min;
+    $('out').replaceChildren(...r.map((x) => { if (!x.ruby) return document.createTextNode(x.text); const e = document.createElement('ruby'), rt = document.createElement('rt'); e.append(x.text); rt.textContent = x.ruby; e.append(rt); return e; }));
+    $('st').textContent = `${$('in').value.length}字を ${ms.toFixed(1)}ms で変換しました。`;
+  };
+  $('in').oninput = $('min').oninput = show; show();
+} catch (e) { $('out').textContent = 'モデルを読み込めませんでした。' + e.message; }
+</script>
+</html>

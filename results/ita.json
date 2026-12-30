@@ -1,0 +1,22 @@
+{
+ "sourubi-lite": {
+  "ok": 380,
+  "okWatashi": 380,
+  "sentences": 424
+ },
+ "kuromoji": {
+  "ok": 359,
+  "okWatashi": 359,
+  "sentences": 424
+ },
+ "Sudachi": {
+  "ok": 359,
+  "okWatashi": 378,
+  "sentences": 424
+ },
+ "UniDic": {
+  "ok": 347,
+  "okWatashi": 370,
+  "sentences": 424
+ }
+}
