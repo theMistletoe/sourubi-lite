@@ -1,0 +1,14 @@
+{
+  "name": "sourubi-lite",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight Japanese furigana (ruby) model for browsers and Node.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "kuromoji": "^0.1.2",
+    "mecab-ipadic-seed": "^0.0.2"
+  }
+}
