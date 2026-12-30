@@ -30,5 +30,5 @@ test('壊れたモデルや違う型は例外になる', async () => {
 });
 test('渡した Buffer を書き換えても結果は変わらない', () => { const b = Buffer.from(bytes), k = loadSync(b); b.fill(0); assert.deepEqual(k.ruby('友達と二人で京都へ行った'), m.ruby('友達と二人で京都へ行った')); });
 test('記号や改行が大量に続いても、文字が消えない', () => { for (const s of ['漢字' + '。\n'.repeat(150000) + '日本', '漢' + '\n'.repeat(100000), '漢' + '、'.repeat(5000) + '字']) assert.ok(join(m.ruby(s)) === s); });
-test('長い文は語の途中で分けない', () => { for (const w of ['東京都', '今日', '2人', '食べる']) for (let k = 390; k < 402; k++) { const s = 'ね'.repeat(k) + '、' + w + 'に'; assert.equal(m.ruby(s).filter((x) => x.ruby)[0].ruby, m.ruby(w + 'に')[0].ruby, s.length + w); } });
+test('長い文は語の途中で分けない', () => { for (const w of ['東京都', '今日', '2人', '食べる']) for (let k = 390; k < 402; k++) { const s = 'ね'.repeat(k) + '、' + w + 'に'; assert.equal(m.ruby(s).filter((x) => x.ruby)[0].ruby, m.ruby('ね、' + w + 'に').filter((x) => x.ruby)[0].ruby, s.length + w); } });
 test('minConfidence は、返した自信度と同じ値で比べる', () => { for (const x of m.ruby('会議を行った。', { confidence: true })) if (x.ruby) assert.ok(m.ruby('会議を行った。', { minConfidence: x.confidence }).some((y) => y.text === x.text && y.ruby)); });

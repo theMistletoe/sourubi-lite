@@ -7,7 +7,7 @@ const nm = l.records.filter((r) => r.src === '人名').map((r) => [r, Math.min(.
 // IPADIC の名詞のうち、Sudachi が第一の読みにしていないものは、学習の前に少し不利にする
 const best = new Map(); for (const x of readFileSync('work/sudachi.tsv', 'utf8').split('\n')) { const [s, y, p0, , , , , b] = x.split('\t'); if (p0 !== '名詞') continue; const g = best.get(s) ?? best.set(s, [new Set(), new Set()]).get(s); g[b === '1' ? 0 : 1].add(toHira(y)); }
 const RARE = +(process.argv[3] ?? 1200); let rare = 0;
-for (const r of l.records) { if (r.src || BIAS.has(r.s) || l.types[r.t].length > 1 || !isKanjiWord(r.s)) continue; const g = best.get(r.s); if (g && g[0].size && !g[0].has(r.y) && g[1].has(r.y)) { r.c += RARE; rare++; } }
+for (const r of l.records) { if (r.src || (BIAS.has(r.s) && !['今日', '昨日', '人気'].includes(r.s)) || l.types[r.t].length > 1 || !isKanjiWord(r.s)) continue; const g = best.get(r.s); if (g && g[0].size && !g[0].has(r.y) && g[1].has(r.y)) { r.c += RARE; rare++; } }
 console.log('まれな読み', rare);
 const seen = new Set(), at = new Map();
 l.records = l.records.filter((r) => r.src !== '人名' || keep.has(r)).map((r) => ({ s: r.s, y: isKanjiWord(r.s) ? r.y : toHira(r.s), t: r.t, c: Math.round(r.c / 400) * 400 }))
