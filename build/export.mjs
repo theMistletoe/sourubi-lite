@@ -23,7 +23,8 @@ let last = 0, nz = 0, sat = 0; ctx.forEach((v, i) => { const q = Math.max(-127, 
 const U = loadUnknown(), cl = ['DEFAULT', 'SPACE', 'KANJI', 'SYMBOL', 'NUMERIC', 'ALPHA', 'HIRAGANA', 'KATAKANA', 'KANJINUMERIC'], unk = { counter: lex.counter, common: lex.common };
 cl.forEach((c, i) => { const m = {}; for (const x of lex.unk[c]) m[x.left] = Math.min(m[x.left] ?? 1e9, x.cost); const d = U.cats[c]; unk[i] = { invoke: d.invoke, group: d.group, len: d.length, w: Object.entries(m).map(([a, b]) => [+a, b]) }; });
 S[14] = u16(JSON.stringify(unk));
-const u32 = (v) => Buffer.from(Uint32Array.of(v).buffer), bin = Buffer.concat([u32(0x32425253), ...[N, K, lex.bos, nChars, S[7].length, H, S.length].map(u32), ...S.flatMap((s) => [u32(s.length), Buffer.from(Uint8Array.from(s))])]);
+const u32 = (v) => Buffer.from(Uint32Array.of(v).buffer), body = Buffer.concat([...[N, K, lex.bos, nChars, S[7].length, H, S.length].map(u32), ...S.flatMap((s) => [u32(s.length), Buffer.from(Uint8Array.from(s))])]);
+let sum = 0x811c9dc5; for (let i = 0; i < body.length; i += 4) { sum = Math.imul(sum ^ (body[i] | body[i + 1] << 8 | body[i + 2] << 16 | body[i + 3] << 24), 0x01000193); sum ^= sum >>> 15; } const bin = Buffer.concat([u32(0x33425253), u32(sum >>> 0), body]);
 mkdirSync('model', { recursive: true }); writeFileSync('model/sourubi-lite.bin', bin);
 const names = 'lcp len hi lo type typeHi cost yomi lit ktab chars types conHi conLo unk kanji flag ctxGap ctxVal'.split(' ');
 console.log(JSON.stringify({ N, raw: bin.length, brotli: br(bin), changed, clip, flags: S[16].length / 2, ctx: nz, sat, parts: Object.fromEntries(S.map((s, i) => [names[i], br(Uint8Array.from(s))])) }));

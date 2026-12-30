@@ -1,0 +1,26 @@
+{
+ "sourubi-lite": {
+  "ok": 1734,
+  "runs": 1744,
+  "acc": 99.43,
+  "sentences": 290
+ },
+ "Sudachi core": {
+  "ok": 1703,
+  "runs": 1744,
+  "acc": 97.65,
+  "sentences": 260
+ },
+ "UniDic-lite": {
+  "ok": 1688,
+  "runs": 1744,
+  "acc": 96.79,
+  "sentences": 247
+ },
+ "kuromoji.js": {
+  "ok": 1692,
+  "runs": 1744,
+  "acc": 97.02,
+  "sentences": 249
+ }
+}

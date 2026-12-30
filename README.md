@@ -19,12 +19,19 @@ model.ruby('取り消された変更');
 
 ## 正解率
 
-| 方式 | サイズ | ROHAN4600（最終テスト用） | 技術記事の要約文 | ITA コーパス（文全体が正しい数） |
-|---|---|---|---|---|
-| sourubi-lite | 1.44MB（brotli） | 96.43% | 99.14% | 351/424 |
-| Sudachi core | 193MB（展開後） | 95.90% | 測っていない | 331/424 |
-| UniDic-lite | 249MB（展開後） | 95.41% | 測っていない | 320/424 |
-| kuromoji.js | 約17MB（gzip） | 94.41% | 96.13% | 334/424 |
+| 方式 | サイズ | 朗読用の文（ROHAN4600 の最終テスト用） | 一般の文（300文） | 技術記事の要約文（300文） | ITA コーパス（文全体が正しい数） |
+|---|---|---|---|---|---|
+| sourubi-lite | 1.45MB（brotli） | 96.69% | 99.31% | 99.62%（調整前 98.93%） | 380/424 |
+| Sudachi core | 202MB（展開後） | 95.90% | 97.65% | 97.69% | 359/424 |
+| UniDic-lite | 260MB（展開後） | 95.41% | 96.79% | 98.28%（正解の元なので参考値） | 347/424 |
+| kuromoji.js | 約18MB（gzip） | 94.41% | 97.02% | 96.13% | 359/424 |
+
+割合は、漢字が続くまとまりごとに読みが完全に一致したものです。比べるときは次の点に注意してください。
+
+- 技術記事の点数は、この300文の間違いを参考に規則や語を足した後の値なので、高めに出ます。
+- 差の多くは「2人」「10日」のような数字の後の読みです。技術記事で数字の直後を除くと、sourubi-lite 99.58%、Sudachi 99.52% で、ほぼ同じです。
+- 一般の文と、技術記事の読みの正解は AI が付けたもので、人による確認はしていません。
+- ITA コーパスは「私」を「わたし」と読む前提の正解です。「わたくし」も正解にすると、Sudachi は 378、UniDic-lite は 370 です。
 
 測り方と注意は [results/progress.md](results/progress.md) にあります。
 
@@ -32,6 +39,7 @@ model.ruby('取り消された変更');
 
 - 文の意味から判断する読み（「人気のない夜道」の「ひとけ」を「にんき」と読むなど）
 - 人名と、珍しい地名
+- 語が続くときの濁り（「人手不足」の「ぶそく」を「ふそく」と読むなど）
 - 古い文章と旧仮名遣い
 
 ## 再現方法
@@ -49,7 +57,7 @@ train/fetch.sh /path/to/corpora
 .venv/bin/python -I train/extract.py /path/to/corpora /path/to/corpora/sentences.tsv
 for k in 0 1 2 3; do .venv/bin/python train/label.py /path/to/corpora/sentences.tsv /path/to/corpora/lab.$k.jsonl $k 4 & done; wait
 mkdir -p work && .venv/bin/python build/sudachi_dump.py work/sudachi.tsv
-node --max-old-space-size=6000 build/mklex.mjs 40000
+node --max-old-space-size=6000 build/mklex.mjs 40000 1200
 node --max-old-space-size=8000 train/train.mjs '{"corpora":"/path/to/corpora","sample":0.3,"tw":0.3,"epochs":2,"l2":0.01}'
 node --max-old-space-size=4000 build/export.mjs
 ```
@@ -59,6 +67,8 @@ node --max-old-space-size=4000 build/export.mjs
 ## ライセンス
 
 コードは MIT です。モデルには、元の辞書（IPADIC、SudachiDict）の条件が付きます。モデルを自分のサイトなどで配信するときは、[NOTICE.md](NOTICE.md) と [licenses/](licenses/) の内容も一緒に置き、そこへのリンクを載せてください。
+
+`data/general-sentences.tsv` は、AI（Claude）が評価のために書いた文です。学習には使っていません。
 
 `data/rohan/` は [ROHAN4600](https://github.com/mmorise/rohan4600)（CC0 1.0）です。評価にだけ使い、学習には使っていません。
 

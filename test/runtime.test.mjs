@@ -30,5 +30,13 @@ test('壊れたモデルや違う型は例外になる', async () => {
 });
 test('渡した Buffer を書き換えても結果は変わらない', () => { const b = Buffer.from(bytes), k = loadSync(b); b.fill(0); assert.deepEqual(k.ruby('友達と二人で京都へ行った'), m.ruby('友達と二人で京都へ行った')); });
 test('記号や改行が大量に続いても、文字が消えない', () => { for (const s of ['漢字' + '。\n'.repeat(150000) + '日本', '漢' + '\n'.repeat(100000), '漢' + '、'.repeat(5000) + '字']) assert.ok(join(m.ruby(s)) === s); });
-test('長い文は語の途中で分けない', () => { for (const w of ['東京都', '今日', '2人', '食べる']) for (let k = 390; k < 402; k++) { const s = 'ね'.repeat(k) + '、' + w + 'に'; assert.equal(m.ruby(s).filter((x) => x.ruby)[0].ruby, m.ruby('ね、' + w + 'に').filter((x) => x.ruby)[0].ruby, s.length + w); } });
+test('長い文は語の途中で分けない', () => { for (const w of ['東京都', '今日', '2人', '食べる']) for (let k = 390; k < 402; k++) { const s = 'ね'.repeat(k) + '、' + w + 'に'; assert.equal(m.ruby(s).filter((x) => x.ruby)[0].text, m.ruby('ね、' + w + 'に').filter((x) => x.ruby)[0].text, s.length + w); } });
 test('minConfidence は、返した自信度と同じ値で比べる', () => { for (const x of m.ruby('会議を行った。', { confidence: true })) if (x.ruby) assert.ok(m.ruby('会議を行った。', { minConfidence: x.confidence }).some((y) => y.text === x.text && y.ruby)); });
+test('長い文は数の途中で分けない', () => { for (const [w, y] of [['10,001人が', '人(にん)'], ['12.2人が', '人(にん)'], ['30 分に', '分(ぷん)']]) for (let k = 390; k < 402; k++) assert.ok(r('ね'.repeat(k) + w).endsWith(y), k + w); });
+test('モデルが1バイトでも変わっていれば例外になり、終わらない処理もない', () => { for (const i of [9, 5000, 771044, bytes.length >> 1, bytes.length - 200000, bytes.length - 1]) { const b = Buffer.from(bytes); b[i] ^= 5; assert.throws(() => loadSync(b), /壊れている/, String(i)); } });
+test('孤立したサロゲートや、先頭の異体字セレクタがあっても処理できる', () => {
+  const s = '漢' + '\udb40'.repeat(20000) + '\udd00'.repeat(20000); assert.equal(join(m.ruby(s)), s);
+  assert.equal(r('\ufe0f葛\u{E0100}城市へ').replace(/[\ufe00-\ufe0f]|\udb40[\udd00-\uddef]/g, ''), r('葛城市へ'));
+});
+test('カタカナ語の中の小さいヵとヶには読みを付けない', () => { for (const s of ['スヵート', 'ヴァヵ', 'パヶット']) assert.deepEqual(m.ruby(s), [{ text: s }]); assert.equal(m.ruby('三ヶ月').map((x) => x.ruby).join(''), 'さんかげつ'); });
+test('別の実行領域で作った ArrayBuffer も読める', async () => { const { runInNewContext } = await import('node:vm'); const b = runInNewContext(`new ArrayBuffer(${bytes.length})`); new Uint8Array(b).set(bytes); assert.deepEqual(loadSync(b).ruby('京都へ行った。'), m.ruby('京都へ行った。')); });

@@ -49,7 +49,7 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
   const add = (s, y, t, cost, tag) => { const q = s + '\t' + y; if (have.has(q)) return; have.add(q); lex.records.push({ s, y, t, c: cost, src: tag }); added[tag] = (added[tag] ?? 0) + 1; };
   for (const { s, y } of numberWords()) add(s, y, T('一般'), 4000, 'number');
   // 「じゅう」と読む「中」など、辞書にない語
-  for (const x of '日本中:にほんじゅう 国中:くにじゅう 学校中:がっこうじゅう 会社中:かいしゃじゅう 店中:みせじゅう 家中:いえじゅう 町中:まちじゅう 村中:むらじゅう 島中:しまじゅう 東京中:とうきょうじゅう 街中:まちじゅう そこら中:そこらじゅう 線引:せんび 長寿命:ちょうじゅみょう 中程度:ちゅうていど 月次:げつじ 八分咲:はちぶざ 五分咲:ごぶざ 七分袖:しちぶそで 二人掛:ふたりが'.split(' ')) add(...x.split(':'), T('一般'), 4500, 'extra');
+  for (const x of '日本中:にほんじゅう 国中:くにじゅう 学校中:がっこうじゅう 会社中:かいしゃじゅう 店中:みせじゅう 家中:いえじゅう 町中:まちじゅう 村中:むらじゅう 島中:しまじゅう 東京中:とうきょうじゅう 街中:まちじゅう そこら中:そこらじゅう 線引:せんび 長寿命:ちょうじゅみょう 中程度:ちゅうていど 月次:げつじ 八分咲:はちぶざ 五分咲:ごぶざ 七分袖:しちぶそで 二人掛:ふたりが 七三分:しちさんわ 四六時中:しろくじちゅう 四十七士:しじゅうしちし 二十四節気:にじゅうしせっき 百分率:ひゃくぶんりつ 四分音符:しぶおんぷ 一個人:いちこじん 一件落着:いっけんらくちゃく 四字熟語:よじじゅくご 千羽鶴:せんばづる 千本桜:せんぼんざくら 百日咳:ひゃくにちぜき 八百八町:はっぴゃくやちょう 七転八倒:しちてんばっとう 千里眼:せんりがん 万国旗:ばんこっき 第一子:だいいっし 第二子:だいにし 第三子:だいさんし 何分間:なんぷんかん 三日三晩:みっかみばん 四畳半:よじょうはん'.split(' ')) add(...x.split(':'), T('一般'), 4500, 'extra');
   if (sudachi) {
     // 活用の型は、IPADIC で同じ行の語に最も多い型を使う
     const verbType = new Map(), votes = {};
@@ -74,6 +74,8 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
       cand.push([s, y, T(n), (proper ? 7500 : 6200) - 300 * Math.min(3, s.length - 1) + (best === '1' ? 0 : 3000) + (s.length === 1 ? 4000 : 0), proper ? p2 || '固有' : 'word']);
     }
     for (const x of cand) if ((added[x[4]] ?? 0) < limit) add(...x);
+    // 学習後のモデルが読み間違えた一般語（build/recheck.mjs で作る）
+    for (const l of readFileSync(new URL('./hard-words.tsv', import.meta.url), 'utf8').split('\n')) { if (!l) continue; const [s, y, p2] = l.split('\t'); add(s, y, T(p2.startsWith('サ変') ? 'サ変' : p2 === '副詞可能' ? '副詞可能' : p2 === '形状詞可能' ? '形状' : '一般'), 6200 - 300 * Math.min(3, s.length - 1), 'hard'); }
   }
   return { ...lex, matrix: c.matrix, unknown, k, added, bos: c.of[0], counter: c.of[idOf('名詞', '接尾', '助数詞')], common: [...new Set(['一般', 'サ変', '形状', '副詞可能'].map(cls))] };
 }
