@@ -1,0 +1,18 @@
+// Chromium の CPU を4倍遅くして、起動、画面を止める時間、変換の速さ、メモリを測る。
+import { createServer } from 'node:http'; import { readFileSync, writeFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import { loadRohan } from './lib.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright'), root = new URL('../', import.meta.url), rate = +(process.argv[2] ?? 4);
+const srv = createServer((q, r) => { if (q.url === '/') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><meta charset=utf-8>'); } try { r.setHeader('content-type', q.url.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'); r.end(readFileSync(new URL('.' + q.url, root))); } catch { r.statusCode = 404; r.end(); } }); await new Promise((ok) => srv.listen(0, ok));
+const br = await chromium.launch({ args: ['--js-flags=--expose-gc', '--enable-precise-memory-info'] }), pg = await br.newPage(), cdp = await pg.context().newCDPSession(pg); await pg.goto(`http://localhost:${srv.address().port}/`);
+const all = loadRohan('dev').map((x) => x.text), s60 = [], s450 = []; let a = '', b = ''; for (const t of all) { a += t; b += t; if (a.length >= 60) { s60.push(a.slice(0, 60)); a = ''; } if (b.length >= 450) { s450.push(b.slice(0, 450)); b = ''; } }
+await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+const r = await pg.evaluate(async ({ s60, s450 }) => {
+  const { load } = await import('/src/index.js'), buf = await (await fetch('/model/sourubi-lite.bin')).arrayBuffer(); const heap = async () => { for (let i = 0; i < 4; i++) { gc(); await new Promise((k) => setTimeout(k, 30)); } return performance.measureUserAgentSpecificMemory ? performance.memory.usedJSHeapSize : performance.memory.usedJSHeapSize; };
+  const p95 = (x) => x.sort((p, q) => p - q)[Math.floor(x.length * .95)], med = (x) => x.sort((p, q) => p - q)[x.length >> 1], T = [], B = []; let m;
+  for (let i = 0; i < 5; i++) { let last = performance.now(), worst = 0, on = true; const ch = new MessageChannel(); ch.port1.onmessage = () => { const n = performance.now(); worst = Math.max(worst, n - last); last = n; if (on) ch.port2.postMessage(0); }; ch.port2.postMessage(0); const t = performance.now(); m = await load(buf.slice(0)); T.push(performance.now() - t); await new Promise((k) => setTimeout(k, 20)); on = false; B.push(worst); }
+  m = null; const h0 = await heap(); m = await load(buf.slice(0)); const h1 = await heap(); const bytes = Object.values(m.m).filter(ArrayBuffer.isView).reduce((p, x) => p + x.buffer.byteLength, 0) + ['nE', 'nC', 'nW', 'nR', 'nT', 'nP', 'nN'].reduce((p, k) => p + m[k].byteLength, 0);
+  const first = performance.now(); m.ruby(s60[0]); const cold = performance.now() - first; for (const s of s60.slice(0, 200)) m.ruby(s); const run = (x, o) => x.map((s) => { const t = performance.now(); m.ruby(s, o); return performance.now() - t; });
+  const five = s60.map((s) => { const a = []; for (let i = 0; i < 5; i++) { const t = performance.now(); m.ruby(s); a.push(performance.now() - t); } return med(a); }), tt = performance.now(); for (const s of s60) m.ruby(s); const mean = (performance.now() - tt) / s60.length;
+  const x = run(s60), z = run(s450), c = run(s60, { confidence: true });
+  return { 起動ms: T.map(Math.round), 止める時間ms: B.map(Math.round), 初回60字ms: cold, 字60_中央: med(x), 字60_p95: p95(x), 字60_5回の中央値のp95: p95(five), 字60_平均: mean, 字450_p95: p95(z), 自信度つき60_p95: p95(c), ヒープ増MB: (h1 - h0) / 1e6, 配列MB: bytes / 1e6 };
+}, { s60, s450 });
+console.log(JSON.stringify(r)); writeFileSync(new URL('results/browser.json', root), JSON.stringify({ throttle: rate, chromium: br.version(), ...r }, null, 1) + '\n'); await br.close(); srv.close();

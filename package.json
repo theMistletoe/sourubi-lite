@@ -3,12 +3,36 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Lightweight Japanese furigana (ruby) model for browsers and Node.js",
+  "description": "漢字を含む日本語の文に総ルビを付ける、1.5MB以下のモデル",
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
     "kuromoji": "^0.1.2",
-    "mecab-ipadic-seed": "^0.0.2"
+    "mecab-ipadic-seed": "^0.0.2",
+    "miniflare": "^4.20260730.0"
+  },
+  "license": "MIT",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./model.bin": "./model/sourubi-lite.bin"
+  },
+  "files": [
+    "src/index.js",
+    "src/index.d.ts",
+    "src/counters.js",
+    "model/",
+    "licenses/",
+    "NOTICE.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test"
   }
 }

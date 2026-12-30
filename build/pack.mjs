@@ -4,7 +4,7 @@ import { loadRohan, tokensToRuns, score, toHira, KANJI } from '../eval/lib.mjs';
 import { loadEntries, loadMatrix, loadUnknown } from './ipadic.mjs';
 import { makeReference } from './lattice.mjs';
 import { clusterMatrix, quantMatrix, foldInflection, expand, alignReadings, isKanjiWord, br } from './compact.mjs';
-import { unpack } from '../src/unpack.js';
+import { unpack } from './unpack.js';
 const [k = 128, costStep = 400, matStep = 100] = process.argv.slice(2).map(Number);
 let entries = loadEntries(); const matrix0 = loadMatrix(), unknown = loadUnknown();
 entries = entries.filter((e) => !(e.pos[0] === '名詞' && /^[ァ-ヴー・]{2,}$/.test(e.surface)) && (e.pos[1] !== '固有名詞' || isKanjiWord(e.surface)));
