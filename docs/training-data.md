@@ -1,7 +1,5 @@
 # 学習に使う文
 
-状態: 2026-12-30 に依頼者が使用を了承しました。
-
 調査日は2026-12-30です。50件を調べ、別の担当がライセンスの原文を開き直して確認しました。法律の専門家による確認ではありません。
 
 ## 選んだ基準
@@ -25,7 +23,7 @@
 | [React](https://github.com/reactjs/ja.react.dev) | CC BY 4.0 | 約14,600 | コード |
 | [アーキテクチャガイドライン](https://github.com/future-architect/arch-guidelines) | CC BY 4.0 | 約10,500 | 「>」で始まる引用と、「引用」「出典」を含む行。その前後の行は除いていない |
 | [Rust の本](https://github.com/rust-lang-ja/book-ja) | MIT または Apache-2.0 | 6,847（重複を含む） | コード |
-| [JavaScript Primer](https://github.com/asciidwango/js-primer) | CC BY 4.0（v5.0.0 以降） | 5,823 | コード |
+| [JavaScript Primer](https://github.com/js-primer/js-primer) | CC BY 4.0（v5.0.0 以降） | 5,823 | コード |
 | [Vue.js](https://github.com/vuejs-translations/docs-ja) | CC BY 4.0（画像を除く） | 約4,300 | 画像 |
 | [Common Voice の日本語文](https://github.com/common-voice/common-voice) | CC0 | 9,469 | 戦前の哲学書に似た文と、地名だけの行 |
 
@@ -33,11 +31,11 @@
 
 除外条件を適用して、187,532文を取り出しました。内訳は PHP 38,325、ニュース 28,183、Ruby 27,709、OpenTelemetry 26,108、Kubernetes 22,485、React 13,358、設計ガイドライン 7,850、Common Voice 7,653、Rust 6,567、JavaScript Primer 5,219、Vue 4,075 です。
 
-読みは、Sudachi と UniDic の答えが一致した箇所だけに付けました。技術文書に偏らないよう、学習には無作為に選んだ約3割（56,089文）を、弱い重みで使っています。
+読みは、Sudachi と UniDic の答えが一致した箇所だけに付けました。技術文書に偏らないよう、学習には無作為に選んだ約3割（56,086文）を、弱い重みで使っています。
 
 ## 書き下ろしの文
 
-`train/authored/` の4,111文は、この目的のために AI（Claude）が書いた文と読みです。日常会話、物語、一般知識、数え方、文脈で読みが変わる語などを含みます。人による確認はしていません。書くときに評価用データは使っていませんが、重点的に扱う語の一部は、ROHAN4600 の開発用で間違いの多かった語から選びました。
+`train/authored/` の4,185文は、この目的のために AI（Claude）が書いた文と読みです。日常会話、物語、一般知識、数え方、文脈で読みが変わる語などを含みます。人による確認はしていません。書くときに評価用データは使っていませんが、重点的に扱う語の一部は、ROHAN4600 の開発用で間違いの多かった語から選びました。`homograph3.txt` の74文は、「辛い」「生物」「〜不足」など、学習したモデルが間違えた語を直すために加えたものです。
 
 ## 使い方
 

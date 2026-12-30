@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadRohan, parseRuby, splitReading, tokensToRuns, score } from '../eval/lib.mjs';
 
-test('ROHAN4600 の件数が計画書と一致する', () => {
+test('ROHAN4600 の件数が変わっていない', () => {
   const g = loadRohan();
   assert.equal(g.length, 4600);
   assert.equal(g.filter((x) => x.runs.length).length, 4583);

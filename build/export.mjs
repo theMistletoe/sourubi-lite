@@ -25,6 +25,9 @@ cl.forEach((c, i) => { const m = {}; for (const x of lex.unk[c]) m[x.left] = Mat
 S[14] = u16(JSON.stringify(unk));
 const u32 = (v) => Buffer.from(Uint32Array.of(v).buffer), body = Buffer.concat([...[N, K, lex.bos, nChars, S[7].length, H, S.length].map(u32), ...S.flatMap((s) => [u32(s.length), Buffer.from(Uint8Array.from(s))])]);
 let sum = 0x811c9dc5; for (let i = 0; i < body.length; i += 4) { sum = Math.imul(sum ^ (body[i] | body[i + 1] << 8 | body[i + 2] << 16 | body[i + 3] << 24), 0x01000193); sum ^= sum >>> 15; } const bin = Buffer.concat([u32(0x33425253), u32(sum >>> 0), body]);
+// 読み込む側の表の大きさを超えていないか（src/index.js の words と decode）
+const need = (ok, what) => { if (!ok) throw new Error('モデルの形式の上限を超えています: ' + what); };
+need(lex.types.length < 4096, '活用の型'); need(R.every((r) => r.s.length < 256), '語の長さ'); need(tabs.join(',').split(',').length < 65535, '漢字の読みの数'); need(500 * K < 65536, 'つながりの分類'); need(lex.types.every((t) => t.every((f) => /^[ぁ-ゟ]*$/.test(f.a))), '語尾の文字');
 mkdirSync('model', { recursive: true }); writeFileSync('model/sourubi-lite.bin', bin);
 const names = 'lcp len hi lo type typeHi cost yomi lit ktab chars types conHi conLo unk kanji flag ctxGap ctxVal'.split(' ');
 console.log(JSON.stringify({ N, raw: bin.length, brotli: br(bin), changed, clip, flags: S[16].length / 2, ctx: nz, sat, parts: Object.fromEntries(S.map((s, i) => [names[i], br(Uint8Array.from(s))])) }));

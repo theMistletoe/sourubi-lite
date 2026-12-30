@@ -3,3 +3,4 @@ node_modules/
 data/private/
 work/
 *.log
+dist/

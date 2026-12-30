@@ -4,6 +4,7 @@ import { KANJI, toHira, loadRohan } from '../eval/lib.mjs';
 import { loadEntries, loadMatrix, loadUnknown } from './ipadic.mjs';
 import { makeReference } from './lattice.mjs';
 import { clusterMatrix, foldInflection, expand, isKanjiWord } from './compact.mjs';
+import { applyFixes } from './fixes.mjs';
 const K1 = new RegExp(`^${KANJI}+$`);
 
 /** 漢数字＋助数詞。音の変化を含む読みを作る。 */
@@ -45,8 +46,9 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
   const lex = foldInflection(base, 100), cls = (n) => c.of[id[n]];
   const single = new Map(); lex.types.forEach((t, i) => { if (t.length === 1 && !t[0].a && !t[0].b) single.set(t[0].id, i); });
   const T = (n) => { if (!single.has(cls(n))) { single.set(cls(n), lex.types.length); lex.types.push([{ a: '', b: '', id: cls(n), off: 0 }]); } return single.get(cls(n)); };
-  const have = new Set(lex.records.map((r) => r.s + '\t' + r.y)); let added = {};
-  const add = (s, y, t, cost, tag) => { const q = s + '\t' + y; if (have.has(q)) return; have.add(q); lex.records.push({ s, y, t, c: cost, src: tag }); added[tag] = (added[tag] ?? 0) + 1; };
+  // 重複は、活用しない語と活用語の語幹を分けて調べる。語幹「聾（する）」があっても、名詞「聾（ろう）」は加える
+  const kindOf = (t) => (lex.types[t].length === 1 && !lex.types[t][0].a ? '' : '~'), have = new Set(lex.records.map((r) => r.s + '\t' + r.y + kindOf(r.t))); let added = {};
+  const add = (s, y, t, cost, tag) => { const q = s + '\t' + y + kindOf(t); if (have.has(q)) return; have.add(q); lex.records.push({ s, y, t, c: cost, src: tag }); added[tag] = (added[tag] ?? 0) + 1; };
   for (const { s, y } of numberWords()) add(s, y, T('一般'), 4000, 'number');
   // 「じゅう」と読む「中」など、辞書にない語
   for (const x of '日本中:にほんじゅう 国中:くにじゅう 学校中:がっこうじゅう 会社中:かいしゃじゅう 店中:みせじゅう 家中:いえじゅう 町中:まちじゅう 村中:むらじゅう 島中:しまじゅう 東京中:とうきょうじゅう 街中:まちじゅう そこら中:そこらじゅう 線引:せんび 長寿命:ちょうじゅみょう 中程度:ちゅうていど 月次:げつじ 八分咲:はちぶざ 五分咲:ごぶざ 七分袖:しちぶそで 二人掛:ふたりが 七三分:しちさんわ 四六時中:しろくじちゅう 四十七士:しじゅうしちし 二十四節気:にじゅうしせっき 百分率:ひゃくぶんりつ 四分音符:しぶおんぷ 一個人:いちこじん 一件落着:いっけんらくちゃく 四字熟語:よじじゅくご 千羽鶴:せんばづる 千本桜:せんぼんざくら 百日咳:ひゃくにちぜき 八百八町:はっぴゃくやちょう 七転八倒:しちてんばっとう 千里眼:せんりがん 万国旗:ばんこっき 第一子:だいいっし 第二子:だいにし 第三子:だいさんし 何分間:なんぷんかん 三日三晩:みっかみばん 四畳半:よじょうはん'.split(' ')) add(...x.split(':'), T('一般'), 4500, 'extra');
@@ -60,7 +62,7 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
     const matrix = c.matrix, ref = makeReference({ entries: expand(lex), matrix, unknown }), cand = [];
     for (const l of readFileSync(new URL('../work/sudachi.tsv', import.meta.url), 'utf8').split('\n')) {
       if (!l) continue; const [s, kana, p0, p1, p2, p3, ct, best] = l.split('\t'), y = toHira(kana);
-      if (have.has(s + '\t' + y) || s === '々' || p0 === '記号' || p1 === '数詞' || !/^[ぁ-ゖー]+$/.test(y)) continue;
+      if ((ct === '*' && have.has(s + '\t' + y)) || s === '々' || p0 === '記号' || p1 === '数詞' || !/^[ぁ-ゖー]+$/.test(y)) continue;
       const proper = p1 === '固有名詞'; if (proper && best !== '1') continue;
       if (proper && (s.length > 5 || !K1.test(s))) continue; // 長い地名は短い地名の組み合わせで読む
       const t = ref.tokenize(s), got = t.every((x) => x.yomi !== null) ? toHira(t.map((x) => x.yomi).join('')) : null;
@@ -77,5 +79,6 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
     // 学習後のモデルが読み間違えた一般語（build/recheck.mjs で作る）
     for (const l of readFileSync(new URL('./hard-words.tsv', import.meta.url), 'utf8').split('\n')) { if (!l) continue; const [s, y, p2] = l.split('\t'); add(s, y, T(p2.startsWith('サ変') ? 'サ変' : p2 === '副詞可能' ? '副詞可能' : p2 === '形状詞可能' ? '形状' : '一般'), 6200 - 300 * Math.min(3, s.length - 1), 'hard'); }
   }
+  lex.records = applyFixes(lex.records, lex.types, T('一般'), T('接尾'));
   return { ...lex, matrix: c.matrix, unknown, k, added, bos: c.of[0], counter: c.of[idOf('名詞', '接尾', '助数詞')], common: [...new Set(['一般', 'サ変', '形状', '副詞可能'].map(cls))] };
 }

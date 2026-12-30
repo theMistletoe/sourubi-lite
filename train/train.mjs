@@ -7,7 +7,7 @@ import { loadTeacher, loadAuthored } from './data.mjs';
 import { loadRohan, tokensToRuns, score } from '../eval/lib.mjs';
 const rng = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
 if (isMainThread) {
-  const o = { epochs: 2, lr: 400, l2: 0.05, tw: 1, sample: 1, rep: 2, hold: 0, threads: 4, corpora: '/home/user/corpora', out: 'work/model.json', ...JSON.parse(process.argv[2] ?? '{}') };
+  const o = { epochs: 2, lr: 400, l2: 0.05, tw: 1, sample: 1, rep: 2, hold: 0, threads: 4, corpora: 'corpora', out: 'work/model.json', ...JSON.parse(process.argv[2] ?? '{}') };
   const lex = JSON.parse(readFileSync('work/lex.json')), rohan = new Set(loadRohan().map((x) => x.text)), g = loadRohan('dev'); lex.unknown = (await import('../build/ipadic.mjs')).loadUnknown(); lex.unknown.unk = lex.unk;
   const T = loadTeacher(o.corpora), A0 = loadAuthored('train/authored', rohan), M = new Model(lex); M.bos = lex.bos;
   const H = A0.filter((_, i) => o.hold && i % 10 === 3), A = A0.filter((_, i) => !(o.hold && i % 10 === 3)), R0 = rng(11); T.data = T.data.filter(() => R0() < o.sample); for (const d of T.data) d.w *= o.tw;

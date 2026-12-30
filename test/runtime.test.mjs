@@ -40,3 +40,7 @@ test('孤立したサロゲートや、先頭の異体字セレクタがあっ�
 });
 test('カタカナ語の中の小さいヵとヶには読みを付けない', () => { for (const s of ['スヵート', 'ヴァヵ', 'パヶット']) assert.deepEqual(m.ruby(s), [{ text: s }]); assert.equal(m.ruby('三ヶ月').map((x) => x.ruby).join(''), 'さんかげつ'); });
 test('別の実行領域で作った ArrayBuffer も読める', async () => { const { runInNewContext } = await import('node:vm'); const b = runInNewContext(`new ArrayBuffer(${bytes.length})`); new Uint8Array(b).set(bytes); assert.deepEqual(loadSync(b).ruby('京都へ行った。'), m.ruby('京都へ行った。')); });
+test('gzip のままのモデルを load() で読める。壊れた gzip や HTML は、原因が分かる例外になる', async () => {
+  const { gzipSync } = await import('node:zlib'), z = gzipSync(bytes, { level: 1 }); assert.deepEqual((await load(z)).ruby('京都へ行った。'), m.ruby('京都へ行った。'));
+  await assert.rejects(load(z.subarray(0, 5000)), /壊れて/); assert.throws(() => loadSync(z), /gzip/); await assert.rejects(load(new Response('<!doctype html><p>')), /HTML/);
+});
