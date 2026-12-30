@@ -30,10 +30,9 @@ const bytesOf = (x) => {
 async function gunzip(u8) {
   if (u8[0] !== 0x1f || u8[1] !== 0x8b) return u8;
   if (typeof DecompressionStream === 'undefined') throw new Error('この環境では gzip を展開できません。圧縮していないモデルを渡してください');
-  const part = [], r = new Blob([u8.slice()]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(); let n = 0;
-  try { for (let x; !(x = await r.read()).done; n += x.value.length) { if (n > 5e7) break; part.push(x.value); } } catch (cause) { throw new Error(BROKEN, { cause }); }
-  if (n > 5e7) { r.cancel().catch(() => {}); throw new Error('sourubi-lite のモデルではありません'); }
-  const out = new Uint8Array(n); n = 0; for (const x of part) { out.set(x, n); n += x.length; } return out;
+  // gzip の末尾の4バイトは、展開後の大きさ。モデルよりずっと大きいものや、途中で切れたものは展開しない
+  const n = u8.length; if ((u8[n - 4] | u8[n - 3] << 8 | u8[n - 2] << 16 | u8[n - 1] << 24) >>> 0 > 5e7) throw new Error(BROKEN);
+  try { return new Uint8Array(await new Response(new Blob([u8.slice()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); } catch (cause) { throw new Error(BROKEN, { cause }); }
 }
 /** @param {string|URL|ArrayBuffer|ArrayBufferView|Response|Promise<any>} src モデルの場所か中身 */
 export async function load(src) {

@@ -1,5 +1,5 @@
 // ITA コーパス（評価専用、パブリックドメイン）で、文全体の読みが正しい割合を比べる。リポジトリの直下で実行する。
-// 事前に取得: for f in emotion recitation; do curl -sfo work/${f}_transcript_utf8.txt https://raw.githubusercontent.com/mmorise/ita-corpus/994844bcac6925c900fd4ab45beab11b0b9ea7bd/${f}_transcript_utf8.txt; done
+// 事前に取得: mkdir -p work && for f in emotion recitation; do curl -sfo work/${f}_transcript_utf8.txt https://raw.githubusercontent.com/mmorise/ita-corpus/994844bcac6925c900fd4ab45beab11b0b9ea7bd/${f}_transcript_utf8.txt; done
 import { readFileSync, writeFileSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; import { loadSync } from '../src/index.js'; import { tokenizeAll } from '../eval/engines/kuromoji.mjs'; import { toHira } from '../eval/lib.mjs';
 const L = ['emotion', 'recitation'].flatMap((f) => readFileSync(`work/${f}_transcript_utf8.txt`, 'utf8').split('\n')).filter((l) => l.includes(':')).map((l) => { const [t, y] = l.slice(l.indexOf(':') + 1).split(','); return { t: t.replace(/\([^)]*\)/g, ''), y }; });
 const norm = (s) => toHira(s ?? '').replace(/[^ぁ-ゖ]/g, '').replace(/は/g, 'わ').replace(/へ/g, 'え').replace(/を/g, 'お').replace(/づ/g, 'ず').replace(/ぢ/g, 'じ');

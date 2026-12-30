@@ -1,6 +1,6 @@
 // 比較対象の点数を出す。使い方: node eval/baselines.mjs
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadRohan, tokensToRuns, score } from './lib.mjs';
 import { tokenizeAll } from './engines/kuromoji.mjs';
@@ -33,5 +33,5 @@ for (const [name, run] of Object.entries(engines)) {
   console.log(`${name.padEnd(18)} 全体 ${pct(cell.all.acc)} (文 ${pct(cell.all.sentAcc)}) 開発 ${pct(cell.dev.acc)} テスト ${pct(cell.test.acc)} [${cell.test.ci.map(pct).join('–')}]`);
 }
 writeFileSync(at('../results/baselines.json'), JSON.stringify(rows, null, 1) + '\n');
-writeFileSync(at('../data/private/dev-errors.json'), JSON.stringify(devErrors));
+mkdirSync(at('../data/private'), { recursive: true }); writeFileSync(at('../data/private/dev-errors.json'), JSON.stringify(devErrors));
 console.log('箇所', rows[0].all.runs, '文', rows[0].all.sents);

@@ -4,7 +4,7 @@ import { KANJI, toHira, loadRohan } from '../eval/lib.mjs';
 import { loadEntries, loadMatrix, loadUnknown } from './ipadic.mjs';
 import { makeReference } from './lattice.mjs';
 import { clusterMatrix, foldInflection, expand, isKanjiWord } from './compact.mjs';
-import { applyFixes } from './fixes.mjs';
+import { applyFixes, addPins } from './fixes.mjs';
 const K1 = new RegExp(`^${KANJI}+$`);
 
 /** 漢数字＋助数詞。音の変化を含む読みを作る。 */
@@ -40,7 +40,7 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
   // 漢字だけの語幹で終わる口語の形（「分かんない」の「分か」にあたる「分」など）は、1字の名詞とぶつかるので使わない
   entries = entries.filter((e) => !(e.pos[5] === '体言接続特殊２' && K1.test(e.surface)));
   const idOf = (...p) => { const c = {}; for (const e of entries) if (p.every((x, i) => x === undefined || e.pos[i] === x)) c[e.left] = (c[e.left] ?? 0) + 1; return +Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; };
-  const id = { 一般: idOf('名詞', '一般'), サ変: idOf('名詞', 'サ変接続'), 形状: idOf('名詞', '形容動詞語幹'), 副詞可能: idOf('名詞', '副詞可能'), 姓: idOf('名詞', '固有名詞', '人名', '姓'), 名: idOf('名詞', '固有名詞', '人名', '名'), 地名: idOf('名詞', '固有名詞', '地域', '一般'), 固有: idOf('名詞', '固有名詞', '一般'), 副詞: idOf('副詞', '一般'), 接尾: idOf('名詞', '接尾', '一般'), 数: idOf('名詞', '数') };
+  const id = { 一般: idOf('名詞', '一般'), サ変: idOf('名詞', 'サ変接続'), 形状: idOf('名詞', '形容動詞語幹'), 副詞可能: idOf('名詞', '副詞可能'), 姓: idOf('名詞', '固有名詞', '人名', '姓'), 名: idOf('名詞', '固有名詞', '人名', '名'), 地名: idOf('名詞', '固有名詞', '地域', '一般'), 固有: idOf('名詞', '固有名詞', '一般'), 副詞: idOf('副詞', '一般'), 接尾: idOf('名詞', '接尾', '一般'), 地域接尾: idOf('名詞', '接尾', '地域'), 数: idOf('名詞', '数') };
   const w = new Float64Array(matrix0.L).fill(0.2); for (const e of entries) w[e.left] += 0.02;
   const ref0 = makeReference({ entries, matrix: matrix0, unknown }); for (const g of loadRohan('dev')) for (const t of ref0.tokenize(g.text)) w[t.left]++;
   const c = clusterMatrix(matrix0, k, w.map(Math.sqrt));
@@ -88,6 +88,7 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
   }
   // 「寒がる」の「寒」のような形容詞の語幹で文が終わることはない
   const garu = cls0(entries, '形容詞', 'ガル接続'); for (const g of garu) c.matrix.cost[c.of[g] * k + c.of[0]] += 6000;
-  lex.records = applyFixes(lex.records, lex.types, T('一般'), T('接尾'));
+  lex.records = applyFixes(lex.records, lex.types, T('一般'), { 接尾: T('接尾'), 地域接尾: T('地域接尾') });
+  addPins(lex.records, lex.types, T('一般'), c.matrix, makeReference({ entries: expand(lex), matrix: c.matrix, unknown, bos: c.of[0] }));
   return { ...lex, matrix: c.matrix, unknown, k, added, bos: c.of[0], counter: c.of[idOf('名詞', '接尾', '助数詞')], common: [...new Set(['一般', 'サ変', '形状', '副詞可能'].map(cls))] };
 }
