@@ -13,14 +13,14 @@
  },
  "sourubi-lite": {
   "all": [
-   1846,
+   1855,
    1862
   ],
   "notAfterDigit": [
-   1646,
+   1654,
    1661
   ],
-  "acc": 99.14,
-  "accNotAfterDigit": 99.1
+  "acc": 99.62,
+  "accNotAfterDigit": 99.58
  }
 }

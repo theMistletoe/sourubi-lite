@@ -1,6 +1,6 @@
 // sourubi-lite: 漢字を含む日本語の文に総ルビを付ける。依存なし。ブラウザ、Node.js、Cloudflare Workers で動く。
-import { counterAt } from './counters.js';
-const MAGIC = 0x32425253, SCALE = 700, INF = 1e9;
+import { numbersAt } from './counters.js';
+const MAGIC = 0x32425253, SCALE = 700, INF = Infinity;
 const isKanji = (c) => (c >= 0x3400 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff) || c === 0x3005 || c === 0x3006 || c === 0x30f6 || c === 0x30f5;
 const toHira = (s) => s.replace(/[ァ-ヴ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const isDigit = (c) => (c >= 48 && c <= 57) || (c >= 0xff10 && c <= 0xff19);
@@ -12,11 +12,18 @@ const KNUM = new Set([...'〇一二三四五六七八九十百千万億兆'].map
 
 const charClass = (c) => isDigit(c) ? 4 : KNUM.has(c) ? 8 : isKanji(c) && c !== 0x30f5 && c !== 0x30f6 ? 2 : c >= 0x3041 && c <= 0x309f ? 6 : (c >= 0x30a1 && c <= 0x30ff) || (c >= 0xff66 && c <= 0xff9d) ? 7 : (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 0xff21 && c <= 0xff3a) || (c >= 0xff41 && c <= 0xff5a) || (c >= 0xc0 && c <= 0x24f) ? 5 : c === 32 || c === 9 || c === 10 || c === 13 ? 1 : c < 0x80 ? 3 : 0;
 
-/** @param {string|URL|ArrayBuffer|Uint8Array|Response} src モデルの場所か中身 */
+const bytesOf = (x) => {
+  if (ArrayBuffer.isView(x)) return new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
+  if (x instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && x instanceof SharedArrayBuffer)) return new Uint8Array(x);
+  throw new TypeError('モデルの場所（URL）か中身（ArrayBuffer、Uint8Array、Response）を渡してください');
+};
+
+/** @param {string|URL|ArrayBuffer|ArrayBufferView|Response|Promise<any>} src モデルの場所か中身 */
 export async function load(src) {
-  if (typeof src === 'string' || src instanceof URL) { src = await fetch(src); if (!src.ok) throw new Error(`モデルを取得できません: ${src.status}`); }
-  if (typeof Response !== 'undefined' && src instanceof Response) src = await src.arrayBuffer();
-  const g = decode(src instanceof Uint8Array ? src : new Uint8Array(src));
+  src = await src;
+  if (typeof src === 'string' || src instanceof URL) src = await fetch(src);
+  if (typeof Response !== 'undefined' && src instanceof Response) { if (!src.ok) throw new Error(`モデルを取得できません: ${src.status}`); src = await src.arrayBuffer(); }
+  const g = decode(bytesOf(src));
   // 画面を長く止めないよう、少しずつ読み込む
   const ch = typeof MessageChannel === 'undefined' ? null : new MessageChannel(), rest = () => new Promise((ok) => { if (!ch) return setTimeout(ok, 0); ch.port1.onmessage = ok; ch.port2.postMessage(0); });
   try {
@@ -24,13 +31,15 @@ export async function load(src) {
   } finally { ch?.port1.close(); }
 }
 /** 待たずに読み込む。Node.js や Worker 向け。 */
-export function loadSync(bytes) { const g = decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); for (;;) { const r = g.next(); if (r.done) return new Sourubi(r.value); } }
+export function loadSync(bytes) { const g = decode(bytesOf(bytes)); for (;;) { const r = g.next(); if (r.done) return new Sourubi(r.value); } }
 
 function* decode(u8) {
   let p = 0; const u32 = () => (u8[p++] | (u8[p++] << 8) | (u8[p++] << 16) | (u8[p++] << 24)) >>> 0;
   if (u32() !== MAGIC) throw new Error('sourubi-lite のモデルではありません');
   const n = u32(), K = u32(), bos = u32(), nChars = u32(), nYomi = u32(), H = u32(), S = [];
-  for (let c = u32(); c--; ) { const l = u32(); S.push(u8.subarray(p, p + l)); p += l; }
+  const bad = () => { throw new Error('モデルが壊れているか、途中で切れています'); };
+  for (let c = u32(); c--; ) { const l = u32(); if (!(p + l <= u8.length)) bad(); S.push(u8.subarray(p, p + l)); p += l; }
+  if (p !== u8.length || S.length !== 19 || S[0].length !== n || S[12].length !== K * K || bos >= K) bad();
   const [lcp, len, hi, lo, type, typeHi, cost, yomi, lit, ktab, chars, typeTab, conHi, conLo, unk, kanjiB, flag, ctxGap, ctxVal] = S;
   const u16 = (b) => { const a = new Uint16Array(b.length >> 1); for (let i = 0; i < a.length; i++) a[i] = b[2 * i] | (b[2 * i + 1] << 8); return a; };
   const str = (a) => { let s = ''; for (let i = 0; i < a.length; i += 4096) s += String.fromCharCode.apply(null, a.subarray(i, i + 4096)); return s; };
@@ -57,13 +66,36 @@ function* decode(u8) {
   const forms = str(u16(typeTab)).split('\n').map((t) => { const m = []; for (const f of t.split(';')) { const [a, b, c, d] = f.split(','); let k = sufId.get(a); if (k === undefined) { sufId.set(a, (k = sufId.size)); let x = sufTrie; for (let i = 0; i < a.length; i++) { const u = a.charCodeAt(i); if (!x.has(u)) x.set(u, new Map()); x = x.get(u); } x.id = k; } (m[k] ??= []).push({ a, b, cls: +c, off: +d * 100 }); } return m; });
   for (const m of forms) for (let i = 0; i < sufId.size; i++) m[i] ??= null;
   const simple = new Int16Array(forms.length).fill(-1), simpleOff = new Int16Array(forms.length); forms.forEach((m, i) => { const f = m[0]; if (f?.length === 1 && !f[0].b && m.every((x, k) => !k || !x)) { simple[i] = f[0].cls; simpleOff[i] = f[0].off; } });
-  return { n, K, bos, H, off, text, ty, co, yo, fl, first, con, ctx, forms, simple, simpleOff, sufTrie, readings, kIdx, yomi: yomi.slice(), lit: lit.slice(), unk: JSON.parse(str(u16(unk))) };
+  const U = JSON.parse(str(u16(unk))), common = new Uint8Array(K); for (const x of U.common ?? []) common[x] = 1;
+  return { n, K, bos, H, off, text, ty, co, yo, fl, first, con, ctx, forms, simple, simpleOff, sufTrie, readings, kIdx, yomi: new Uint8Array(yomi), lit: new Uint8Array(lit), common, unk: U };
 }
 
 const hash = (r, k, a, b, mask) => { let h = Math.imul(r + 1, 0x9e3779b1) ^ Math.imul(k + 1, 0x85ebca6b) ^ Math.imul(a + 7, 0xc2b2ae35) ^ Math.imul(b + 13, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 13; return h & mask; };
 
+/** 長い文を、句点や改行で区切る。区切りがなければ約400字ごとに、読点や空白などの後ろで分ける。 */
+function* pieces(s) {
+  for (let i = 0; i < s.length; ) {
+    let e = i; const z = Math.min(s.length, i + 400); while (e < z && !'。！？\n'.includes(s[e])) e++;
+    if (e < z) { const y = Math.min(s.length, e + 100); while (e < y && '。！？\n'.includes(s[e])) e++; }
+    else if (e < s.length) { let k = e; while (k > i + 200 && !'、，．,. 　)）」』】:：;；\t'.includes(s[k - 1])) k--; if (k === i + 200) { k = e; while (k > i + 200 && !(isKanji(s.charCodeAt(k)) && s.charCodeAt(k - 1) >= 0x3041 && s.charCodeAt(k - 1) <= 0x3096)) k--; } if (k > i + 200) e = k; }
+    yield s.slice(i, e); i = e;
+  }
+}
+
 export class Sourubi {
-  constructor(m) { this.m = m; this.cap = 0; this.len = 0; this.grow(4096); this.split = new Map(); }
+  constructor(m) { this.m = m; this.cap = 0; this.len = 0; this.grow(4096); this.split = new Map();
+    // i から始まる語を短い順にたどる
+    const each = (i, f) => {
+      const { off, text, first } = m, c = this.c, x0 = c[i]; let a = first[x0], b = x0 < 65535 ? first[x0 + 1] : m.n, d = 1;
+      while (a < b) {
+        for (; a < b && off[a + 1] - off[a] === d; a++) f(a, d);
+        if (i + d >= this.n || a >= b) return; const x = c[i + d]; let l = a, h = b; while (l < h) { const k = (l + h) >> 1; if (text[off[k] + d] < x) l = k + 1; else h = k; } a = l;
+        h = b; while (l < h) { const k = (l + h) >> 1; if (text[off[k] + d] <= x) l = k + 1; else h = k; } b = l; d++;
+      }
+    };
+    this.wordLen = (i) => { let z = 0; if (i < this.n && isKanji(this.c[i])) each(i, (r, d) => { const k = m.simple[m.ty[r]]; if (k >= 0 && m.common[k]) { let j = i + d - 1; while (j > i && isKanji(this.c[j])) j--; if (j === i) z = d; } }); return z; };
+    this.has = (i, l) => { let z = false; each(i, (r, d) => { if (d === l && m.simple[m.ty[r]] >= 0) z = true; }); return z; };
+  }
   grow(n) { const f = (T, o) => { const a = new T(n); if (o) a.set(o); return a; }; this.nE = f(Int32Array, this.nE); this.nC = f(Uint16Array, this.nC); this.nW = f(Float64Array, this.nW); this.nR = f(Int32Array, this.nR); this.nT = f(Float64Array, this.nT); this.nP = f(Int32Array, this.nP); this.nN = f(Int32Array, this.nN); this.nF = this.nF ?? []; this.cap = n; }
 
   put(e, cls, w, r, f) { const N = this.N++; if (N === this.cap) this.grow(this.cap * 2); this.nE[N] = e; this.nC[N] = cls; this.nW[N] = w; this.nR[N] = r; this.nF[N] = f; }
@@ -91,7 +123,7 @@ export class Sourubi {
     const m = this.m, n = s.length, { off, text, first } = m, empty = first[65536];
     if (n + 2 > this.len) { this.len = Math.max(512, 2 * n); this.c = new Uint16Array(this.len); this.begin = new Int32Array(this.len); this.cl = new Uint8Array(this.len); this.head = new Int32Array(this.len); this.suf = Array.from({ length: this.len }, () => []); this.sufN = new Int32Array(this.len); }
     const { c, begin, cl, sufN } = this; for (let i = 0; i < n; i++) { cl[i] = charClass(c[i] = s.charCodeAt(i)); sufN[i] = -1; }
-    c[n] = c[n + 1] = 0; sufN[n] = -1; this.n = n; this.N = 0;
+    c[n] = c[n + 1] = 0; sufN[n] = -1; this.n = n; this.N = 0; let same = 0;
     for (let i = 0; i < n; i++) {
       begin[i] = this.N; for (let r = 0; r < empty; r++) this.match(r, i, i);
       const x0 = c[i]; let a = first[x0], b = x0 < 65535 ? first[x0 + 1] : m.n, d = 1;
@@ -102,9 +134,11 @@ export class Sourubi {
         if (l >= b || text[off[l] + d] !== x) break; a = l;
         h = b; while (l < h) { const k = (l + h) >> 1; if (text[off[k] + d] <= x) l = k + 1; else h = k; } b = l; d++;
       }
-      if (i && (cl[i - 1] === 4 || (i > 1 && c[i - 1] === 32 && cl[i - 2] === 4))) { const k = counterAt(s, i); if (k) this.put(i + k[0].length, m.unk.counter, -4000 - 1500 * k[0].length, -2, k); }
+      const y = cl[i], z = i ? cl[i - 1] : 0;
+      if (y === 4 || y === 8 || z === 4 || z === 8 || (z === 1 && i > 1 && cl[i - 2] === 4) || (y === 2 && (x0 === 0x6708 || x0 === 0x706b || x0 === 0x6c34 || x0 === 0x6728 || x0 === 0x91d1 || x0 === 0x571f || x0 === 0x65e5 || x0 === 0x7740)))
+        for (const k of numbersAt(s, i, this.wordLen, this.has)) this.put(i + k[0], m.unk.counter, -4000 - 1500 * k[0], -2, k);
       const u = m.unk[cl[i]]; if (this.N > begin[i] && !u.invoke) continue;
-      let g = i + 1; while (g < n && cl[g] === cl[i]) g++;
+      if (i >= same) { same = i + 1; while (same < n && cl[same] === cl[i]) same++; } const g = same;
       if (u.group) for (const x of u.w) this.put(g, x[0], x[1], -1, null);
       for (let l = 1; l <= u.len && i + l <= g; l++) if (!(u.group && i + l === g)) for (const x of u.w) this.put(i + l, x[0], x[1], -1, null);
       if (!u.group && !u.len) for (const x of u.w) this.put(i + 1, x[0], x[1], -1, null);
@@ -125,7 +159,7 @@ export class Sourubi {
         nT[v] = bt[cv] + nW[v]; nP[v] = bp[cv]; const e = nE[v]; nN[v] = head[e]; head[e] = v;
       }
     }
-    this.st = st;
+    this.st = st < 2 ** 30 ? st : (seenU.fill(0), seenV.fill(0), 0);
     let b = INF, l = -1; for (let u = head[n]; u >= 0; u = nN[u]) { const x = nT[u] + con[nC[u] * K + bos]; if (x < b) { b = x; l = u; } }
     const out = []; for (; l >= 0; l = nP[l]) out.push(l); out.reverse(); return { path: out, begin, N, n };
   }
@@ -154,22 +188,30 @@ export class Sourubi {
    * @param {{confidence?: boolean, minConfidence?: number}} [opt] minConfidence 未満の読みは付けない
    * @returns {{text: string, ruby?: string, confidence?: number}[]}
    */
-  ruby(s, opt = {}) {
+  ruby(s, opt) {
+    if (typeof s !== 'string') throw new TypeError('文字列を渡してください');
+    const min = opt?.minConfidence ?? 0, show = !!opt?.confidence, want = show || min > 0;
+    // 異体字セレクタを除いて解析し、結果を元の文の位置に戻す
+    if (/[\ufe00-\ufe0f]|\udb40[\udd00-\uddef]/.test(s)) {
+      const at = []; let t = ''; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (i && c >= 0xfe00 && c <= 0xfe0f) continue; if (i && c === 0xdb40 && s.charCodeAt(i + 1) >= 0xdd00 && s.charCodeAt(i + 1) <= 0xddef) { i++; continue; } at.push(i); t += s[i]; } at.push(s.length);
+      if (t.length < s.length && !/^[\ufe00-\ufe0f]|^\udb40[\udd00-\uddef]/.test(t)) { let p = 0; return this.ruby(t, opt).map((x) => ({ ...x, text: s.slice(at[p], at[p += x.text.length]) })); }
+    }
     const out = [], plain = (t) => { const l = out[out.length - 1]; if (l && l.ruby === undefined && l.confidence === undefined) l.text += t; else if (t) out.push({ text: t }); };
-    const want = opt.confidence || opt.minConfidence > 0;
-    // 長い文は、句点や改行で区切って解析する
-    for (const c of s.match(/[^。！？\n]{0,400}[。！？\n]*/g) ?? []) {
-      if (!c) continue; if (!hasKanji(c)) { plain(c); continue; }
+    for (const c of pieces(s)) {
+      if (!hasKanji(c)) { plain(c); continue; }
       const L = this.best(c), post = want ? this.posterior(L, c) : null; let i = 0;
+      const push = (t, y, v, a, guess) => {
+        if (!want) { out.push({ text: t, ruby: y }); return; }
+        const q = +(guess ? 0.1 : Math.min(1, post.get(a + ':' + y + ':' + t.length) ?? post.get(v) ?? 0)).toFixed(3);
+        if (q < min) { if (show) out.push({ text: t, confidence: q }); else plain(t); } else out.push(show ? { text: t, ruby: y, confidence: q } : { text: t, ruby: y });
+      };
       for (const v of L.path) {
-        const e = this.nE[v], w = c.slice(i, e), k = this.nR[v] === -2 ? this.nF[v] : null;
-        if (k && k[2]) { // 「1日」「2人」のように数字と分けられない読み
-          const d = k[2]; const l = out[out.length - 1]; l.text = l.text.slice(0, -d); if (!l.text) out.pop(); push(c.slice(i - d, e), k[1], v, i, false);
-        } else if (!hasKanji(w)) plain(w);
+        const e = this.nE[v], w = c.slice(i, e);
+        if (!hasKanji(w) || w === '々') plain(w);
         else { let a = i; for (const [t, y, guess] of this.parts(w, this.reading(v, c))) { if (y === undefined) plain(t); else push(t, y, v, a, guess); a += t.length; } }
         i = e;
       }
-      function push(t, y, v, a, guess) { if (!want) { out.push({ text: t, ruby: y }); return; } const q = guess ? 0.1 : Math.min(1, post.get(a + ':' + y + ':' + t.length) ?? post.get(v) ?? 0); if (opt.minConfidence > q) { if (opt.confidence) out.push({ text: t, confidence: +q.toFixed(3) }); else plain(t); } else out.push(opt.confidence ? { text: t, ruby: y, confidence: +q.toFixed(3) } : { text: t, ruby: y }); }
+      if (i < c.length) plain(c.slice(i));
     }
     return out;
   }

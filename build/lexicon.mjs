@@ -48,6 +48,8 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
   const have = new Set(lex.records.map((r) => r.s + '\t' + r.y)); let added = {};
   const add = (s, y, t, cost, tag) => { const q = s + '\t' + y; if (have.has(q)) return; have.add(q); lex.records.push({ s, y, t, c: cost, src: tag }); added[tag] = (added[tag] ?? 0) + 1; };
   for (const { s, y } of numberWords()) add(s, y, T('一般'), 4000, 'number');
+  // 「じゅう」と読む「中」など、辞書にない語
+  for (const x of '日本中:にほんじゅう 国中:くにじゅう 学校中:がっこうじゅう 会社中:かいしゃじゅう 店中:みせじゅう 家中:いえじゅう 町中:まちじゅう 村中:むらじゅう 島中:しまじゅう 東京中:とうきょうじゅう 街中:まちじゅう そこら中:そこらじゅう 線引:せんび 長寿命:ちょうじゅみょう 中程度:ちゅうていど 月次:げつじ 八分咲:はちぶざ 五分咲:ごぶざ 七分袖:しちぶそで 二人掛:ふたりが'.split(' ')) add(...x.split(':'), T('一般'), 4500, 'extra');
   if (sudachi) {
     // 活用の型は、IPADIC で同じ行の語に最も多い型を使う
     const verbType = new Map(), votes = {};
@@ -58,7 +60,7 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
     const matrix = c.matrix, ref = makeReference({ entries: expand(lex), matrix, unknown }), cand = [];
     for (const l of readFileSync(new URL('../work/sudachi.tsv', import.meta.url), 'utf8').split('\n')) {
       if (!l) continue; const [s, kana, p0, p1, p2, p3, ct, best] = l.split('\t'), y = toHira(kana);
-      if (have.has(s + '\t' + y) || p0 === '記号' || p1 === '数詞' || !/^[ぁ-ゖー]+$/.test(y)) continue;
+      if (have.has(s + '\t' + y) || s === '々' || p0 === '記号' || p1 === '数詞' || !/^[ぁ-ゖー]+$/.test(y)) continue;
       const proper = p1 === '固有名詞'; if (proper && best !== '1') continue;
       if (proper && (s.length > 5 || !K1.test(s))) continue; // 長い地名は短い地名の組み合わせで読む
       const t = ref.tokenize(s), got = t.every((x) => x.yomi !== null) ? toHira(t.map((x) => x.yomi).join('')) : null;
@@ -73,5 +75,5 @@ export function buildLexicon({ k = 128, sudachi = true, limit = Infinity } = {})
     }
     for (const x of cand) if ((added[x[4]] ?? 0) < limit) add(...x);
   }
-  return { ...lex, matrix: c.matrix, unknown, k, added, bos: c.of[0], counter: c.of[idOf('名詞', '接尾', '助数詞')] };
+  return { ...lex, matrix: c.matrix, unknown, k, added, bos: c.of[0], counter: c.of[idOf('名詞', '接尾', '助数詞')], common: [...new Set(['一般', 'サ変', '形状', '副詞可能'].map(cls))] };
 }

@@ -20,3 +20,15 @@ test('ランダムな入力10万件で、つなぐと元の文に戻る', () => 
   for (let i = 0; i < 100000; i++) { let s = ''; for (let k = n(30); k >= 0; k--) { const q = n(10), p = q < 4 ? pool : q < 8 ? kana : etc; s += p[n(p.length)]; } const o = m.ruby(s, i % 10 ? {} : { confidence: true }); if (join(o) !== s) assert.fail(JSON.stringify(s) + ' ' + JSON.stringify(o)); }
 });
 test('長い文も処理できる', () => { const s = '漢字とかなが続く文'.repeat(3000); assert.equal(join(m.ruby(s)), s); });
+const DIGITWORDS = [...['中', '高', '小'].flatMap((x) => ['１', '２', '３'].map((d) => x + d)), '浦臼第２', '辞林２１'];
+test('数字で終わる辞書の語の後でも、元の文に戻る', () => { for (const w of DIGITWORDS) for (const a of ['', 'A', '対象は']) for (const b of ['', ' ', '０']) for (const c of ['人', '人気', '人数', '日', '日間', '日本']) for (const o of [{}, { confidence: true }, { minConfidence: 0.8 }]) { const s = a + w + b + c; assert.equal(join(m.ruby(s, o)), s); } });
+test('異体字セレクタは漢字と同じ要素に入り、読みは変わらない', () => { for (const s of ['葛城市', '神社に行く', '辻さん']) for (const v of ['\u{E0100}', '\ufe00']) { const t = s[0] + v + s.slice(1), o = m.ruby(t); assert.equal(join(o), t); assert.deepEqual(o.map((x) => x.ruby), m.ruby(s).map((x) => x.ruby)); assert.ok(o[0].text.startsWith(s[0] + v)); } });
+test('壊れたモデルや違う型は例外になる', async () => {
+  for (const n of [0, 3, 100, 3600000, 3700000, bytes.length - 1]) assert.throws(() => loadSync(bytes.subarray(0, n)), Error, String(n));
+  for (const x of [null, 1, {}, new Blob([])]) await assert.rejects(load(x), TypeError); await assert.rejects(load(new Response('', { status: 404 })), /404/);
+  assert.throws(() => m.ruby(undefined), TypeError); assert.deepEqual((await load(Promise.resolve(new Response(bytes)))).ruby('漢字'), m.ruby('漢字'));
+});
+test('渡した Buffer を書き換えても結果は変わらない', () => { const b = Buffer.from(bytes), k = loadSync(b); b.fill(0); assert.deepEqual(k.ruby('友達と二人で京都へ行った'), m.ruby('友達と二人で京都へ行った')); });
+test('記号や改行が大量に続いても、文字が消えない', () => { for (const s of ['漢字' + '。\n'.repeat(150000) + '日本', '漢' + '\n'.repeat(100000), '漢' + '、'.repeat(5000) + '字']) assert.ok(join(m.ruby(s)) === s); });
+test('長い文は語の途中で分けない', () => { for (const w of ['東京都', '今日', '2人', '食べる']) for (let k = 390; k < 402; k++) { const s = 'ね'.repeat(k) + '、' + w + 'に'; assert.equal(m.ruby(s).filter((x) => x.ruby)[0].ruby, m.ruby(w + 'に')[0].ruby, s.length + w); } });
+test('minConfidence は、返した自信度と同じ値で比べる', () => { for (const x of m.ruby('会議を行った。', { confidence: true })) if (x.ruby) assert.ok(m.ruby('会議を行った。', { minConfidence: x.confidence }).some((y) => y.text === x.text && y.ruby)); });

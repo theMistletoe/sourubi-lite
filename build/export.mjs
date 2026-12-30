@@ -20,7 +20,7 @@ S[9] = tabs.flatMap((s, i) => kb(s + (i < tabs.length - 1 ? ';' : ''))); S[10] =
 S[11] = u16(lex.types.map((t) => t.map((f) => [f.a, f.b, f.id, f.off / 100].join(',')).join(';')).join('\n'));
 for (const v of con) { const q = Math.max(-32768, Math.min(32767, Math.round(v / 50) * 50)) & 65535; S[12].push(q >> 8); S[13].push(q & 255); }
 let last = 0, nz = 0, sat = 0; ctx.forEach((v, i) => { const q = Math.max(-127, Math.min(127, Math.round(v / CTX))); if (Math.abs(v) < th || !q) return; nz++; if (Math.abs(q) === 127) sat++; let g = i - last; while (g >= 255) { S[17].push(255); g -= 255; } S[17].push(g); S[18].push(q + 128); last = i; });
-const U = loadUnknown(), cl = ['DEFAULT', 'SPACE', 'KANJI', 'SYMBOL', 'NUMERIC', 'ALPHA', 'HIRAGANA', 'KATAKANA', 'KANJINUMERIC'], unk = { counter: lex.counter };
+const U = loadUnknown(), cl = ['DEFAULT', 'SPACE', 'KANJI', 'SYMBOL', 'NUMERIC', 'ALPHA', 'HIRAGANA', 'KATAKANA', 'KANJINUMERIC'], unk = { counter: lex.counter, common: lex.common };
 cl.forEach((c, i) => { const m = {}; for (const x of lex.unk[c]) m[x.left] = Math.min(m[x.left] ?? 1e9, x.cost); const d = U.cats[c]; unk[i] = { invoke: d.invoke, group: d.group, len: d.length, w: Object.entries(m).map(([a, b]) => [+a, b]) }; });
 S[14] = u16(JSON.stringify(unk));
 const u32 = (v) => Buffer.from(Uint32Array.of(v).buffer), bin = Buffer.concat([u32(0x32425253), ...[N, K, lex.bos, nChars, S[7].length, H, S.length].map(u32), ...S.flatMap((s) => [u32(s.length), Buffer.from(Uint8Array.from(s))])]);

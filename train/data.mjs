@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { parseRuby, tokensToRuns } from '../eval/lib.mjs';
 // 2つの辞書がそろって偏る語は、教師の答えを使わない（開発用の間違いから選んだ）
-const BIAS = new Set(['私', '日本', '何', '言', '明日', '行', '後', '他', '主', '家', '間', '上', '下', '中', '方', '辛', '開', '止', '入', '抱', '描', '汚', '避', '怒', '昨日', '一日', '人気', '今日', '来']);
+export const BIAS = new Set(['私', '日本', '何', '言', '明日', '行', '後', '他', '主', '家', '間', '上', '下', '中', '方', '辛', '開', '止', '入', '抱', '描', '汚', '避', '怒', '昨日', '一日', '人気', '今日', '来']);
 export function loadTeacher(dir, limit = Infinity) {
   const out = [], n = [0, 0];
   for (const f of readdirSync(dir).filter((x) => /^lab\.\d+\.jsonl$/.test(x)).sort()) for (const l of readFileSync(`${dir}/${f}`, 'utf8').split('\n')) {
