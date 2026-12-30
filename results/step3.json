@@ -1,0 +1,17 @@
+{
+ "k": 128,
+ "costStep": 400,
+ "matStep": 100,
+ "records": 231474,
+ "literals": 15078,
+ "mismatch": 0,
+ "rawBytes": 2243957,
+ "brotliBytes": 829440,
+ "unpackMs": 97,
+ "dev": 93.81,
+ "devOk": 8106,
+ "devSent": 79.38,
+ "test": 94.02,
+ "testOk": 8086,
+ "testSent": 79.9
+}
