@@ -5,7 +5,7 @@ app_file: index.html
 colorFrom: gray
 colorTo: blue
 pinned: false
-short_description: 日本語の文にルビを付ける。文は送信しません。
+short_description: 日本語の文にルビを付けます。文は送信しません。
 license: other
 license_name: sourubi-lite-model-terms
 license_link: LICENSE

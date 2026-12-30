@@ -29,13 +29,17 @@ const bytesOf = (x) => {
 /** gzip で圧縮したままのモデルなら展開する。 */
 async function gunzip(u8) {
   if (u8[0] !== 0x1f || u8[1] !== 0x8b) return u8;
-  try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); } catch { throw new Error(BROKEN); }
+  if (typeof DecompressionStream === 'undefined') throw new Error('この環境では gzip を展開できません。圧縮していないモデルを渡してください');
+  const part = [], r = new Blob([u8.slice()]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(); let n = 0;
+  try { for (let x; !(x = await r.read()).done; n += x.value.length) { if (n > 5e7) break; part.push(x.value); } } catch (cause) { throw new Error(BROKEN, { cause }); }
+  if (n > 5e7) { r.cancel().catch(() => {}); throw new Error('sourubi-lite のモデルではありません'); }
+  const out = new Uint8Array(n); n = 0; for (const x of part) { out.set(x, n); n += x.length; } return out;
 }
 /** @param {string|URL|ArrayBuffer|ArrayBufferView|Response|Promise<any>} src モデルの場所か中身 */
 export async function load(src) {
   src = await src;
-  if (typeof src === 'string' || kindOf(src) === 'URL') src = await fetch(src);
-  if (kindOf(src) === 'Response') { if (!src.ok) throw new Error(`モデルを取得できません: ${src.status}`); src = await src.arrayBuffer(); }
+  if (typeof src === 'string' || typeof src?.href === 'string') src = await fetch(src.href ?? src);
+  if (typeof src?.arrayBuffer === 'function') { if (src.ok === false) throw new Error(`モデルを取得できません: ${src.status}`); src = await src.arrayBuffer(); }
   const g = decode(await gunzip(bytesOf(src)));
   // 画面を長く止めないよう、少しずつ読み込む
   const ch = typeof MessageChannel === 'undefined' ? null : new MessageChannel(), rest = () => new Promise((ok) => { if (!ch) return setTimeout(ok, 0); ch.port1.onmessage = ok; ch.port2.postMessage(0); });

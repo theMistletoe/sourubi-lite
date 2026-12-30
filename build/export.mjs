@@ -7,14 +7,14 @@ const { A, table } = alignReadings(R), kre = new RegExp(KANJI), freq = new Map()
 const chars = [...freq].sort((a, b) => b[1] - a[1]).map((x) => x[0]), rank = new Map(chars.map((c, i) => [c, i])), kanji = chars.filter((c) => kre.test(c)), idx = new Map();
 const tabs = kanji.map((c) => { const v = (table.get(c) ?? []).filter((x) => x[1] >= 2 && x[0]).slice(0, 254); if (!v.length) { const x = (table.get(c) ?? []).find((x) => x[0]); if (x) v.push(x); } v.forEach((x, i) => idx.set(c + x[0], i)); return v.map((x) => x[0]).join(','); });
 const S = Array.from({ length: 19 }, () => []), kb = (s) => s.split('').map((c) => { const u = c.charCodeAt(0); if (u < 64) return u; if (u >= 0x3040 && u < 0x3100) return u - 0x3000; throw new Error('読みに使えない文字 ' + c); }), u16 = (s) => [...Buffer.from(s, 'utf16le')];
-let prev = '', nChars = 0, zeros = 0, changed = 0, clip = 0;
+let prev = '', nChars = 0, zeros = 0, changed = 0, clip = 0, widest = 0;
 R.forEach((r, i) => {
   let p = 0; while (p < prev.length && prev[p] === r.s[p]) p++; S[0].push(p); S[1].push(r.s.length - p); nChars += r.s.length;
   for (const c of r.s.slice(p).split('')) { const v = rank.get(c); S[2].push(v >> 8); S[3].push(v & 255); }
   S[4].push(Math.min(r.t, 255)); if (r.t >= 255) S[5].push((r.t - 255) & 255, (r.t - 255) >> 8);
   const c = Math.abs(rec[i] - r.c) < 150 ? r.c : Math.round(rec[i] / 100) * 100; if (c !== r.c) changed++; const cq = c / 100 + 40; if (cq < 0 || cq > 255) clip++; S[6].push(Math.max(0, Math.min(255, cq)));
   if (kre.test(r.s)) { const a = A[i]?.map(([c, y]) => idx.get(c + y)); if (!a || a.some((x) => x === undefined)) { S[7].push(255); S[8].push(...kb(r.y + '\n')); } else S[7].push(...a); }
-  if (flg[i]) { S[16].push(zeros & 255, zeros >> 8); zeros = 0; } else zeros++; prev = r.s;
+  if (flg[i]) { S[16].push(zeros & 255, zeros >> 8); widest = Math.max(widest, zeros); zeros = 0; } else zeros++; prev = r.s;
 });
 S[9] = tabs.flatMap((s, i) => kb(s + (i < tabs.length - 1 ? ';' : ''))); S[10] = u16(chars.join('')); S[15] = u16(kanji.join(''));
 S[11] = u16(lex.types.map((t) => t.map((f) => [f.a, f.b, f.id, f.off / 100].join(',')).join(';')).join('\n'));
@@ -27,7 +27,7 @@ const u32 = (v) => Buffer.from(Uint32Array.of(v).buffer), body = Buffer.concat([
 let sum = 0x811c9dc5; for (let i = 0; i < body.length; i += 4) { sum = Math.imul(sum ^ (body[i] | body[i + 1] << 8 | body[i + 2] << 16 | body[i + 3] << 24), 0x01000193); sum ^= sum >>> 15; } const bin = Buffer.concat([u32(0x33425253), u32(sum >>> 0), body]);
 // 読み込む側の表の大きさを超えていないか（src/index.js の words と decode）
 const need = (ok, what) => { if (!ok) throw new Error('モデルの形式の上限を超えています: ' + what); };
-need(lex.types.length < 4096, '活用の型'); need(R.every((r) => r.s.length < 256), '語の長さ'); need(tabs.join(',').split(',').length < 65535, '漢字の読みの数'); need(500 * K < 65536, 'つながりの分類'); need(lex.types.every((t) => t.every((f) => /^[ぁ-ゟ]*$/.test(f.a))), '語尾の文字');
+need(lex.types.length < 4096, '活用の型'); need(R.every((r) => r.s.length < 256), '語の長さ'); need(tabs.join(',').split(',').length < 65535, '漢字の読みの数'); need(500 * K < 65536, 'つながりの分類'); need(lex.types.reduce((n, t) => n + t.length, 0) < 65536, '活用形の数'); need(widest < 65536, '手がかりのある語の間隔'); need(lex.types.every((t) => t.every((f) => /^[ぁ-ゟ]*$/.test(f.a))), '語尾の文字');
 mkdirSync('model', { recursive: true }); writeFileSync('model/sourubi-lite.bin', bin);
 const names = 'lcp len hi lo type typeHi cost yomi lit ktab chars types conHi conLo unk kanji flag ctxGap ctxVal'.split(' ');
 console.log(JSON.stringify({ N, raw: bin.length, brotli: br(bin), changed, clip, flags: S[16].length / 2, ctx: nz, sat, parts: Object.fromEntries(S.map((s, i) => [names[i], br(Uint8Array.from(s))])) }));

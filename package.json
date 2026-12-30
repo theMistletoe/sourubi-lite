@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "漢字を含む日本語の文に総ルビを付ける、1.5MB以下のモデル",
+  "description": "漢字を含む日本語の文に総ルビを付ける軽量モデル。ブラウザと Node.js の中だけで動く",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
