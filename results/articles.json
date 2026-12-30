@@ -1,0 +1,26 @@
+{
+ "kuromoji.js": {
+  "all": [
+   1790,
+   1862
+  ],
+  "notAfterDigit": [
+   1637,
+   1661
+  ],
+  "acc": 96.13,
+  "accNotAfterDigit": 98.56
+ },
+ "段階3の辞書": {
+  "all": [
+   1789,
+   1862
+  ],
+  "notAfterDigit": [
+   1636,
+   1661
+  ],
+  "acc": 96.08,
+  "accNotAfterDigit": 98.49
+ }
+}
