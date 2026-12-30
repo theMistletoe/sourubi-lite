@@ -139,7 +139,11 @@ export class Sourubi {
   }
   /** 語を漢字とかなに分け、漢字の部分だけに読みを割り当てる。 */
   parts(w, y) {
-    if (y !== null) { if (allKanji(w)) return [[w, y]]; let c = this.split.get(w); if (!c) { const seg = w.match(/[\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]+|[^\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]+/g) ?? []; c = { seg, re: new RegExp('^' + seg.map((x) => isKanji(x.charCodeAt(0)) ? '(.+?)' : toHira(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + '$') }; if (this.split.size > 5000) this.split.clear(); this.split.set(w, c); }
+    if (y !== null) { if (allKanji(w)) return [[w, y]];
+      // 「漢字＋かな」の形は、読みの末尾を比べるだけで分けられる
+      let h = 0; while (h < w.length && isKanji(w.charCodeAt(h))) h++; const t = w.slice(h);
+      if (h && !hasKanji(t)) { const e = y.length - t.length; return e > 0 && y.endsWith(toHira(t)) ? [[w.slice(0, h), y.slice(0, e)], [t]] : [[w, y]]; }
+      let c = this.split.get(w); if (!c) { const seg = w.match(/[\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]+|[^\u3400-\u9fff\uf900-\ufaff々〆ヶヵ]+/g) ?? []; c = { seg, re: new RegExp('^' + seg.map((x) => isKanji(x.charCodeAt(0)) ? '(.+?)' : toHira(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + '$') }; if (this.split.size > 5000) this.split.clear(); this.split.set(w, c); }
       const g = c.re.exec(y); if (g) { let k = 1; return c.seg.map((x) => isKanji(x.charCodeAt(0)) ? [x, g[k++]] : [x]); } return [[w, y]]; }
     // 辞書にない語は、漢字1字ごとに最も多い読みを付ける
     const o = []; for (let i = 0; i < w.length; i++) { const c = w.charCodeAt(i), k = isKanji(c) && this.m.kIdx[c], d = k && this.m.readings[k - 1][0]; o.push(d ? [w[i], d, true] : [w[i]]); } return o;
