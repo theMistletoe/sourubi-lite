@@ -15,6 +15,7 @@ label{display:block;margin:1rem 0 .25rem}#st{opacity:.75;font-size:.875rem}
 <label for="min">自信度がこれより低い読みを隠す: <output id="mv">0</output></label>
 <input id="min" type="range" min="0" max="0.95" step="0.05" value="0">
 <div id="out" aria-live="polite">読み込み中です。</div><p id="st"></p>
+<p>モデルは IPADIC と SudachiDict を加工して作っています。<a href="../NOTICE.md">著作権表示</a>と<a href="../licenses/">ライセンス</a></p>
 <script type="module">
 import { load } from '../src/index.js';
 const $ = (id) => document.getElementById(id);

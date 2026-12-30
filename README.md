@@ -13,6 +13,8 @@ model.ruby('取り消された変更');
 - `{ confidence: true }` を渡すと、読みごとの自信度（0〜1）も返します。
 - `{ minConfidence: 0.8 }` を渡すと、自信度が 0.8 未満の読みを付けません。
 - `1日（ついたち）` のように分けられない読みは、数字も含めて1つにまとめます。
+- Node.js では `loadSync(readFileSync('sourubi-lite.bin'))` のように、ファイルの中身を渡します。`load()` に `file:` の URL は渡せません。
+- 句点や改行がない文は、約400字ごとに読点などの位置で区切って解析します。
 - モデルは圧縮していない形で入っています。配信するときは brotli か gzip で圧縮してください。
 
 ## 正解率
@@ -56,4 +58,8 @@ node --max-old-space-size=4000 build/export.mjs
 
 ## ライセンス
 
-コードは MIT です。モデルには辞書などの条件が付きます。[NOTICE.md](NOTICE.md) と [licenses/](licenses/) を参照してください。学習に使った文は [docs/training-data.md](docs/training-data.md) にまとめています。
+コードは MIT です。モデルには、元の辞書（IPADIC、SudachiDict）の条件が付きます。モデルを自分のサイトなどで配信するときは、[NOTICE.md](NOTICE.md) と [licenses/](licenses/) の内容も一緒に置き、そこへのリンクを載せてください。
+
+`data/rohan/` は [ROHAN4600](https://github.com/mmorise/rohan4600)（CC0 1.0）です。評価にだけ使い、学習には使っていません。
+
+学習に使った文は [docs/training-data.md](docs/training-data.md) にまとめています。

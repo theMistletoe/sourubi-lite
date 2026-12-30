@@ -56,7 +56,6 @@ let diff = 0; lex.records.forEach((r, i) => { const b = back.records[i]; if (b.s
 const out = { k, costStep, matStep, records: lex.records.length, literals: lit.length, mismatch: diff, rawBytes: bin.length, brotliBytes: br(bin), unpackMs: Math.round(ms) };
 const ref = makeReference({ entries: expand(back), matrix: back.matrix, unknown: { ...unknown, unk: back.unknownIds } });
 for (const h of ['dev', 'test']) { const g = loadRohan(h), s = score(g, g.map((x) => tokensToRuns(x.text, ref.tokenize(x.text).map((t) => [t.s, t.yomi])))); out[h] = +(100 * s.acc).toFixed(2); out[h + 'Ok'] = s.ok; out[h + 'Sent'] = +(100 * s.sentAcc).toFixed(2);
-  if (h === 'dev') { const c = {}; for (const e of s.errors) { const x = `${e.text} ${e.gold}→${e.pred ?? 'なし'}`; c[x] = (c[x] ?? 0) + 1; } writeFileSync(new URL('../results/dev-top-errors.json', import.meta.url), JSON.stringify(Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 30), null, 1) + '\n'); } }
 if (diff) throw new Error(`復元できない語が ${diff} 件`);
 writeFileSync(new URL('../results/step3.json', import.meta.url), JSON.stringify(out, null, 1) + '\n');
 console.log(JSON.stringify(out));

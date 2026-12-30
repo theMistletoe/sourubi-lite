@@ -12,7 +12,7 @@
     "mecab-ipadic-seed": "^0.0.2",
     "miniflare": "^4.20260730.0"
   },
-  "license": "MIT",
+  "license": "MIT AND Apache-2.0 AND BSD-3-Clause AND NAIST-2003",
   "main": "src/index.js",
   "types": "src/index.d.ts",
   "exports": {
@@ -34,5 +34,6 @@
   "sideEffects": false,
   "scripts": {
     "test": "node --test"
-  }
+  },
+  "repository": "github:theMistletoe/sourubi-lite"
 }

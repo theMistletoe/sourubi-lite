@@ -9,6 +9,7 @@ def md(t):
     t = re.sub(r'\A(---|\+\+\+)\n.*?\n\1\n', '', t, flags=re.S)
     t = re.sub(r'<!--.*?-->', '', t, flags=re.S)
     t = re.sub(r'^([ \t]*)(```+|~~~+).*?^[ \t]*\2', '', t, flags=re.S | re.M)
+    t = re.sub(r'\n[^\n]+\n+(?=::: *\w* *引用元)', '\n\n', t)  # 引用元の示された段落
     keep = []
     for l in t.split('\n'):
         if re.match(r'\s*(>|\||//emlist|import |export |\{\{|\}\}|!\[|    )', l) or re.search('引用|出典', l): keep.append(''); continue

@@ -18,7 +18,9 @@ tags: [furigana, ruby, japanese, g2p]
 
 - 辞書: IPADIC と SudachiDict
 - 公開されている文: 56,089文。読みは、Sudachi と UniDic の答えが一致した箇所だけに付けました。
-- AI（Claude）が書いた文と読み: 4,000文。人による確認はしていません。
+- AI（Claude）が書いた文と読み: 4,111文。人による確認はしていません。
+
+出典とライセンスは [NOTICE.md](NOTICE.md) と [docs/training-data.md](docs/training-data.md) にあります。文は加工して使いました。
 
 ## 限界
 
