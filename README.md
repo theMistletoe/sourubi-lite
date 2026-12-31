@@ -2,6 +2,8 @@
 
 漢字を含む日本語の文に総ルビを付けるモデルとJavaScriptのライブラリです。コードとモデルの合計は、brotli で圧縮すると約1.46MB、gzip では約1.6MBです。ブラウザ、Node.js、Cloudflare Workers の中だけで動き、推論用のサーバーは要りません。
 
+デモ: [GitHub Pages](https://themistletoe.github.io/sourubi-lite/)、[Hugging Face](https://huggingface.co/spaces/Mistletoedw98dee/sourubi-lite)
+
 ```js
 model.ruby('取り消された変更');
 // [{ text: '取', ruby: 'と' }, { text: 'り' }, { text: '消', ruby: 'け' }, { text: 'された' }, { text: '変更', ruby: 'へんこう' }]
