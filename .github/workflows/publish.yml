@@ -19,7 +19,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       publish: ${{ steps.v.outputs.publish }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with: { persist-credentials: false }
       - id: v
         run: node .github/scripts/needs-publish.mjs >> "$GITHUB_OUTPUT"
@@ -31,9 +31,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: 22, package-manager-cache: false }
       - run: npm ci
       - run: node --test
@@ -46,9 +46,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: 24, package-manager-cache: false }
       - run: npm install --global "npm@^11.15.0"
       - run: npm publish --ignore-scripts
