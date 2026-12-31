@@ -12,6 +12,8 @@ npm の鍵は GitHub に置いていません。npm の Trusted publishing で�
 
 Hugging Face のファイルは自動では変わりません。`huggingface/assemble.sh <利用者名>` で作ったものをアップロードします。
 
+デモのページは `site/` にあります。GitHub Pages には、変更が `main` に入ると [pages.yml](../.github/workflows/pages.yml) が自動で置きます。リポジトリの Settings > Pages で、Source を GitHub Actions にしておきます。
+
 ## 最初に一度だけ行う設定
 
 npm の決まりで、最初の版は手で公開します。そのあとで、自動の公開を認めます。
