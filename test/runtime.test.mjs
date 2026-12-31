@@ -25,7 +25,7 @@ test('数字で終わる辞書の語の後でも、元の文に戻る', () => { 
 test('異体字セレクタは漢字と同じ要素に入り、読みは変わらない', () => { for (const s of ['葛城市', '神社に行く', '辻さん']) for (const v of ['\u{E0100}', '\ufe00']) { const t = s[0] + v + s.slice(1), o = m.ruby(t); assert.equal(join(o), t); assert.deepEqual(o.map((x) => x.ruby), m.ruby(s).map((x) => x.ruby)); assert.ok(o[0].text.startsWith(s[0] + v)); } });
 test('壊れたモデルや違う型は例外になる', async () => {
   for (const n of [0, 3, 100, 3600000, 3700000, bytes.length - 1]) assert.throws(() => loadSync(bytes.subarray(0, n)), Error, String(n));
-  for (const x of [null, 1, {}, new Blob([])]) await assert.rejects(load(x), TypeError); await assert.rejects(load(new Response('', { status: 404 })), /404/);
+  for (const x of [null, 1, {}]) await assert.rejects(load(x), TypeError); await assert.rejects(load(new Blob([])), /モデルではありません/); assert.deepEqual((await load(new Blob([bytes]))).ruby('漢字'), m.ruby('漢字')); await assert.rejects(load(new Response('', { status: 404 })), /404/);
   assert.throws(() => m.ruby(undefined), TypeError); assert.deepEqual((await load(Promise.resolve(new Response(bytes)))).ruby('漢字'), m.ruby('漢字'));
 });
 test('渡した Buffer を書き換えても結果は変わらない', () => { const b = Buffer.from(bytes), k = loadSync(b); b.fill(0); assert.deepEqual(k.ruby('友達と二人で京都へ行った'), m.ruby('友達と二人で京都へ行った')); });
@@ -40,3 +40,7 @@ test('孤立したサロゲートや、先頭の異体字セレクタがあっ�
 });
 test('カタカナ語の中の小さいヵとヶには読みを付けない', () => { for (const s of ['スヵート', 'ヴァヵ', 'パヶット']) assert.deepEqual(m.ruby(s), [{ text: s }]); assert.equal(m.ruby('三ヶ月').map((x) => x.ruby).join(''), 'さんかげつ'); });
 test('別の実行領域で作った ArrayBuffer も読める', async () => { const { runInNewContext } = await import('node:vm'); const b = runInNewContext(`new ArrayBuffer(${bytes.length})`); new Uint8Array(b).set(bytes); assert.deepEqual(loadSync(b).ruby('京都へ行った。'), m.ruby('京都へ行った。')); });
+test('gzip のままのモデルを load() で読める。壊れた gzip や HTML は、原因が分かる例外になる', async () => {
+  const { gzipSync } = await import('node:zlib'), z = gzipSync(bytes, { level: 1 }); assert.deepEqual((await load(z)).ruby('京都へ行った。'), m.ruby('京都へ行った。'));
+  await assert.rejects(load(z.subarray(0, 5000)), /壊れて/); assert.throws(() => loadSync(z), /gzip/); await assert.rejects(load(gzipSync(new Uint8Array(6e7))), /壊れて/); const D = globalThis.DecompressionStream; try { delete globalThis.DecompressionStream; await assert.rejects(load(z), /展開できません/); } finally { globalThis.DecompressionStream = D; } await assert.rejects(load(new Response('<!doctype html><p>')), /HTML/);
+});

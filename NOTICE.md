@@ -1,6 +1,6 @@
 # 第三者の成果物について
 
-MIT License はコードだけに適用します。モデル（`model/sourubi-lite.bin`）は次の辞書を加工して作ったもので、それぞれの条件が適用されます。
+MIT License は、このプロジェクトで作った部分（コード、学習した重み、書き下ろしの文、テスト用の一覧）に適用します。モデル（`model/sourubi-lite.bin`）は次の辞書を加工して作ったので、それぞれの条件も適用されます。
 
 モデルだけを自分のサイトなどで配信するときも、このファイルと `licenses/` の内容を一緒に置き、そこへのリンクを載せてください。
 
@@ -8,6 +8,12 @@ MIT License はコードだけに適用します。モデル（`model/sourubi-li
 - **SudachiDict core 20261015**（https://github.com/WorksApplications/SudachiDict ）: Copyright (c) 2017-2023 Works Applications Co., Ltd. Apache License 2.0（`licenses/Apache-2.0.txt`）。UniDic と NEologd に関する表示は `licenses/SudachiDict-LEGAL.txt` にあります。語を選び、読みと品詞だけを取り出して加工しました。
 
 読みを付ける作業には UniDic-lite 1.0.8（https://github.com/polm/unidic-lite ）も使いました。条件文は `licenses/UniDic-BSD.txt` にあります（パッケージの `dicdir/BSD` の写し）。
+
+リポジトリの `build/hard-words.tsv` は、SudachiDict core 20261015 から機械的に選んだ語と読みの一覧です。Apache License 2.0 の条件が適用されます。
+
+## 評価に使った文
+
+リポジトリの `data/rohan/` は ROHAN4600（https://github.com/mmorise/rohan4600 、CC0 1.0）です。学習には使っていません。
 
 ## 学習に使った文
 

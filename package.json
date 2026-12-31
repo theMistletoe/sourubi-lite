@@ -1,11 +1,11 @@
 {
   "name": "sourubi-lite",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "漢字を含む日本語の文に総ルビを付ける、1.5MB以下のモデル",
+  "description": "漢字を含む日本語の文に総ルビを付ける軽量モデル。ブラウザと Node.js の中だけで動く",
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "devDependencies": {
     "kuromoji": "^0.1.2",
@@ -20,13 +20,18 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
-    "./model.bin": "./model/sourubi-lite.bin"
+    "./model.bin": {
+      "types": "./src/model.bin.d.ts",
+      "default": "./model/sourubi-lite.bin"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "src/index.js",
     "src/index.d.ts",
     "src/counters.js",
-    "model/",
+    "src/model.bin.d.ts",
+    "model/sourubi-lite.bin",
     "licenses/",
     "NOTICE.md",
     "LICENSE"
@@ -35,5 +40,17 @@
   "scripts": {
     "test": "node --test"
   },
-  "repository": "github:theMistletoe/sourubi-lite"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theMistletoe/sourubi-lite.git"
+  },
+  "keywords": [
+    "furigana",
+    "ruby",
+    "japanese",
+    "kanji",
+    "yomi",
+    "ふりがな",
+    "ルビ"
+  ]
 }

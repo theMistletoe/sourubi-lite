@@ -1,9 +1,9 @@
 {
  "sourubi-lite": {
-  "ok": 1734,
+  "ok": 1737,
   "runs": 1744,
-  "acc": 99.43,
-  "sentences": 290
+  "acc": 99.6,
+  "sentences": 293
  },
  "Sudachi core": {
   "ok": 1703,

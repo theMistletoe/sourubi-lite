@@ -1,0 +1,25 @@
+sourubi-lite model terms
+========================
+
+このファイルは、sourubi-lite.srb と sourubi-lite.srb.gz（以下「モデル」）に適用される条件をまとめたものです。
+モデルは次の辞書を加工して作りました。それぞれの条件が適用されます。
+
+1. mecab-ipadic-2.7.0-20070801
+   Copyright 2000, 2001, 2002, 2003 Nara Institute of Science and Technology.
+   条件文: 下の PART 1
+
+2. SudachiDict core 20261015 (https://github.com/WorksApplications/SudachiDict)
+   Copyright (c) 2017-2023 Works Applications Co., Ltd.
+   Apache License 2.0。語を選び、読みと品詞を取り出して加工しました。
+   条件文: 下の PART 2 (Apache License 2.0) と PART 3 (UniDic と NEologd に関する表示)
+
+辞書に由来しない部分（学習した重みなど）には MIT License（下の PART 4）を適用します。
+モデル全体を MIT License だけで使えるという意味ではありません。
+
+学習に使った文の出典は NOTICE.md にあります。
+
+The model files are derived from the dictionaries listed above, which were
+modified (entries selected; readings and parts of speech extracted). The terms
+in PART 1, PART 2 and PART 3 below apply. The parts not derived from the
+dictionaries, such as the trained weights, are under the MIT License (PART 4).
+

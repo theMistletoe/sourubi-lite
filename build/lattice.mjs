@@ -1,6 +1,6 @@
 // 基準となる変換処理。サイズを考えず、IPADIC の全候補を使って最小コストの並びを求める。
 import { loadEntries, loadMatrix, loadUnknown } from './ipadic.mjs';
-export function makeReference({ entries = loadEntries(), matrix = loadMatrix(), unknown = loadUnknown() } = {}) {
+export function makeReference({ entries = loadEntries(), matrix = loadMatrix(), unknown = loadUnknown(), bos = 0 } = {}) {
   const dict = new Map(); let maxLen = 1;
   for (const e of entries) {
     (dict.get(e.surface) ?? dict.set(e.surface, []).get(e.surface)).push(e);
@@ -35,7 +35,7 @@ export function makeReference({ entries = loadEntries(), matrix = loadMatrix(), 
   }
   function tokenize(text) {
     const n = text.length, begin = lattice(text), ends = Array.from({ length: n + 1 }, () => []);
-    ends[0].push({ right: 0, total: 0, prev: null });
+    ends[0].push({ right: bos, total: 0, prev: null });
     for (let i = 0; i < n; i++) {
       if (!ends[i].length) continue;
       for (const w of begin[i]) {
@@ -45,9 +45,9 @@ export function makeReference({ entries = loadEntries(), matrix = loadMatrix(), 
       }
     }
     let best = Infinity, last = null;
-    for (const p of ends[n]) { const c = p.total + cost[p.right * L]; if (c < best) { best = c; last = p; } }
+    for (const p of ends[n]) { const c = p.total + cost[p.right * L + bos]; if (c < best) { best = c; last = p; } }
     const out = []; for (let p = last; p && p.prev; p = p.prev) out.push(p);
-    return out.reverse();
+    out.total = best; return out.reverse();
   }
-  return { tokenize, lattice, dict };
+  return { tokenize, lattice, dict, bos };
 }
